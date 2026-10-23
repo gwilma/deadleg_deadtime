@@ -138,6 +138,37 @@ thead th { font-weight: 400; color: var(--muted); border-bottom: 1px solid var(-
 tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
 [data-style="economist"] tbody td { border-bottom: 1px solid var(--rule); }
 .mono { font-variant-numeric: tabular-nums; }
+
+/* FairHeat validation */
+.valid { margin-top: 56px; }
+.valid h2 { font-family: var(--head); font-style: var(--head-style); font-weight: var(--head-weight); font-size: 1.7rem; margin: 0 0 6px; }
+[data-style="economist"] .valid h2 { font-size: 1.45rem; }
+.lede { max-width: 72ch; margin: 0 0 22px; }
+.vgrid { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 28px 44px; align-items: start; }
+@media (max-width: 860px) { .vgrid { grid-template-columns: minmax(0, 1fr); } }
+.vside { display: grid; gap: 22px; min-width: 0; }
+.vstats { display: grid; gap: 16px; }
+.vstat { display: grid; gap: 2px; }
+.vstat .k { font-size: 0.85rem; color: var(--muted); }
+.vstat .v { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.vstat .v b { font-size: 1.55rem; font-weight: 400; }
+[data-style="economist"] .vstat { border-top: 1px solid var(--rule); padding-top: 6px; }
+[data-style="economist"] .vstat .v b { font-weight: 700; }
+.vfig { max-width: 620px; }
+.vtable { max-height: 460px; overflow-y: auto; margin-top: 28px; }
+.vtable table { min-width: 720px; }
+.vtable thead th { position: sticky; top: 0; background: var(--bg); }
+.vtable td.err { color: var(--muted); }
+.vtable th:nth-child(2), .vtable td:nth-child(2), .vtable th:nth-child(3), .vtable td:nth-child(3) { text-align: left; }
+.vtable button { font: inherit; font-size: 0.82rem; background: transparent; color: var(--mark); border: 1px solid var(--rule);
+  padding: 1px 8px; cursor: pointer; border-radius: 2px; }
+.vtable button:hover { border-color: var(--mark); }
+.vtable button:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+svg.chart .ma { fill: var(--line1); stroke: var(--bg); stroke-width: 1; }
+svg.chart .mb { fill: var(--bg); stroke: var(--line1); stroke-width: 1.4; }
+[data-style="economist"] svg.chart .mb { fill: var(--mark); stroke: var(--bg); stroke-width: 1; }
+svg.chart .win { stroke: var(--faint); stroke-width: 1.2; }
+svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; fill: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -171,6 +202,7 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
         <input id="flow-range" type="range" min="1" max="6" step="0.1" value="3" aria-label="Flow, litres per minute">
         <div class="row"><label for="tin">Hot supply <span class="unit">°C</span></label><input id="tin" type="number" step="1" min="25" max="90" value="55"></div>
         <div class="row"><label for="t0">Pipe and air at start <span class="unit">°C</span></label><input id="t0" type="number" step="1" min="0" max="40" value="20"></div>
+        <div class="row"><label for="hdelay">Hot water reaches the pipe after <span class="unit">s</span></label><input id="hdelay" type="number" step="0.5" min="0" value="0"></div>
       </fieldset>
       <fieldset>
         <legend>Air around the pipe</legend>
@@ -209,6 +241,38 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
     </main>
   </div>
 
+  <section class="valid" id="fairheat" aria-labelledby="fh-title">
+    <h2 id="fh-title">Against the FairHeat field trial</h2>
+    <p class="lede">Ridge and Jones (FairHeat, 2022) timed how long 46 runs of MLCP pipe, 12 to 25 mm and 5 to 25 m long, took to deliver 45 °C at 4, 6 and 9 l/min. Each test started from about 19 °C after a cold flush, with an HIU and manifold upstream; the paper measured the time H those took to deliver hot water on their own. The model below runs every test with no fitting: the pipe inlet stays at 19 °C until H, then steps to the supply temperature.</p>
+    <div class="vgrid">
+      <div class="vside">
+        <fieldset>
+          <legend>Assumptions</legend>
+          <div class="row"><label for="fh-tsup">Supply temperature <span class="unit">°C</span></label><input id="fh-tsup" type="number" step="0.5" min="45.5" max="70" value="50"></div>
+          <div class="row full"><select id="fh-air" aria-label="Air around the pipe in the trial">
+            <option value="inf">Air held at 19 °C</option>
+            <option value="0.45">Enclosed air, 1.5 m × 0.3 m</option>
+          </select></div>
+          <p class="hint">50 °C is the steady outlet in the paper’s traces. The paper did not report how the pipes were run, so the air is an assumption either way.</p>
+        </fieldset>
+        <div class="vstats" id="fh-stats" aria-live="polite"></div>
+      </div>
+      <figure class="vfig">
+        <p class="fig-title" id="fh-f-title">Model against measurement</p>
+        <p class="fig-sub" id="fh-f-sub">Time to 45 °C, seconds, one mark per test</p>
+        <svg class="chart" id="chart3" viewBox="0 0 560 460" role="img" aria-labelledby="fh-f-title fh-f-sub"></svg>
+        <figcaption id="fh-cap">The probe was read every 5 s, so each measurement is a window: the true crossing lies somewhere in the 5 s before the reading. Each bar spans that window and the mark sits at its middle. On the dashed line the model and the measurement agree.</figcaption>
+      </figure>
+    </div>
+    <div class="tbl-wrap vtable">
+      <table id="fh-table">
+        <thead><tr><th>Test</th><th>Maker</th><th>Pipe, mm</th><th>Length, m</th><th>Flow, l/min</th><th>H, s</th><th>Measured, s</th><th>Model, s</th><th>Error, s</th><th>Paper’s regression, s</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="source" id="fh-source"></p>
+  </section>
+
   <article class="prose">
     <h2>What the model does</h2>
     <p>When the tap opens, hot water displaces the cold water in the pipe as a plug. The leading hot water gives up heat to the cold wall, so the front that reaches the tap is cooler than the supply and arrives later than the plug-flow time. The model follows that exchange in each short length of pipe: forced convection from the water to the inside of the wall, conduction through the wall in thin layers, and natural convection plus radiation from the outside of the wall to one well-mixed body of air, which warms in turn.</p>
@@ -221,7 +285,7 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
       <thead><tr><th>Case</th><th>Python (s)</th><th>Web page (s)</th><th>Excel (s)</th><th>Largest outlet difference, Excel vs Python (K)</th></tr></thead>
       <tbody></tbody>
     </table></div>
-    <p class="source">The full Python model (200 cells, 6 layers, axial wall conduction) gives delivery times within 0.1 s of the coarse grid for these cases.</p>
+    <p class="source">The full Python model (200 to 250 cells, 6 layers, axial wall conduction) gives delivery times within 0.1 s of this coarse grid for the first four cases, and within 0.8 s for all 46 FairHeat tests.</p>
   </article>
 </div>
 
@@ -233,6 +297,8 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
   "use strict";
   const D = window.Deadleg;
   const XCHECK = /*XCHECK_JSON*/;
+  // FairHeat (Ref 29) tests: inputs, measured time to 45 C, full Python model, paper's regression
+  const FH = /*FH_JSON*/;
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
   const THRESH = [40, 45, 50];
@@ -260,12 +326,14 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
     const airV = $("air").value;
     $("air-custom-row").hidden = airV !== "custom";
     const num = (id, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : d; };
-    const pipe = custom ? { name: "Custom " + num("od", 12) + " × " + num("wall", 1.5), od: num("od", 12) / 1000,
+    const matName = D.MATERIALS[$("mat").value].name.replace(/ \(.*\)/, "");
+    const pipe = custom ? { name: matName + " " + num("od", 12) + " × " + num("wall", 1.5), od: num("od", 12) / 1000,
       wall: Math.min(num("wall", 1.5), num("od", 12) / 2 - 0.5) / 1000, material: $("mat").value } : pipeSel.value;
     const airArea = airV === "inf" ? Infinity : airV === "custom" ? Math.max(1e-4, num("air-area", 0.05)) : parseFloat(airV);
     const s = { pipe, length: Math.max(0.5, num("len", 5)), flow: Math.max(0.2, num("flow", 3)),
       T0: num("t0", 20), Tin: num("tin", 55), airArea, airUA: Math.max(0, num("ua", 0)) };
     s.Tenv = s.T0;
+    s.inletDelay = Math.max(0, num("hdelay", 0));
     const dur = parseFloat($("dur").value);
     s.auto = !Number.isFinite(dur);
     s.duration = s.auto ? autoDuration(s) : Math.max(5, dur);
@@ -281,7 +349,7 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
   function autoDuration(s) {
     const g = geometry(s);
     const slow = g.P.mat.k < 5 ? 5.5 : 3.5;
-    return Math.min(1200, Math.max(20, slow * (1 + g.sigma) * g.tplug));
+    return Math.min(1200, Math.max(20, slow * (1 + g.sigma) * g.tplug)) + (s.inletDelay || 0);
   }
 
   // ---------- chart helpers ----------
@@ -416,7 +484,8 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
       W: 680, H: 360, x: [0, tmax], y: [yTicks[0], yTicks[yTicks.length - 1]], xTicks, yTicks,
       xTitle: "seconds after the tap opens", yUnit: "°C",
       series: [
-        { xs: [0, tmax], ys: [s.Tin, s.Tin], cls: "s2", label: "Supply " + fmt(s.Tin, 0) + "°" , legend: true },
+        { xs: s.inletDelay > 0 ? [0, s.inletDelay, s.inletDelay, tmax] : [0, tmax],
+          ys: s.inletDelay > 0 ? [s.T0, s.T0, s.Tin, s.Tin] : [s.Tin, s.Tin], cls: "s2", label: "Supply " + fmt(s.Tin, 0) + "°" , legend: true },
         { xs: t, ys: airT, cls: "s3", label: airLabel },
         { xs: t, ys: out, cls: "s1", label: "Tap" },
       ],
@@ -424,7 +493,8 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
     });
     const pipeName = typeof s.pipe === "string" ? D.PRESETS[s.pipe].name : s.pipe.name;
     $("f1-sub").textContent = pipeName + " mm, " + s.length + " m, " + fmt(s.flow) + " l/min; supply " + fmt(s.Tin, 0) +
-      " °C into pipe and air at " + fmt(s.T0, 0) + " °C";
+      " °C into pipe and air at " + fmt(s.T0, 0) + " °C" +
+      (s.inletDelay > 0 ? ", reaching the pipe after " + fmt(s.inletDelay) + " s" : "");
     $("f1-cap").textContent = econ
       ? "Dots mark when the tap first reaches 40, 45 and 50 °C. Source: deadleg model, 200 cells × 6 wall layers."
       : "Dots mark the moments the tap first reaches 40, 45 and 50 °C. The supply line is dashed; the air line shows the body of air around the pipe warming.";
@@ -475,7 +545,7 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
         const ss = { ...s, flow: q, nx: 40, nr: 5, axial: false };
         ss.duration = autoDuration(ss) * 1.5;
         const r = D.simulate(ss);
-        rows.push({ q, plug: g.vol / q * 60, t: THRESH.map((T) => r.timeToReach(T)) });
+        rows.push({ q, plug: g.vol / q * 60 + s.inletDelay, t: THRESH.map((T) => r.timeToReach(T)) });
       }
       sweep = { rows, flow: s.flow, done: i >= flows.length };
       drawSweep();
@@ -505,11 +575,181 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
     });
   }
 
-  function redraw() { drawMain(); drawNumbers(); drawSweep(); }
+
+  // ---------- FairHeat field trial ----------
+  const FH_GRID = { nx: 80, nr: 6, axial: false };
+  let fh = null, fhToken = 0, fhSelected = 0;
+  const fhPipe = (t) => ({ od: t.od / 1000, wall: t.wall / 1000, material: "mlcp", name: "MLCP " + t.od + " × " + t.wall });
+
+  function fhSettings() {
+    const tsup = parseFloat($("fh-tsup").value);
+    return { tsup: Number.isFinite(tsup) && tsup > 45 ? tsup : 50, air: $("fh-air").value === "inf" ? Infinity : 0.45 };
+  }
+
+  function runFairheat() {
+    const token = ++fhToken;
+    const set = fhSettings();
+    const model = new Array(FH.length).fill(NaN);
+    let i = 0;
+    fh = { set, model, done: 0 };
+    function step() {
+      if (token !== fhToken) return;
+      const start = performance.now();
+      while (i < FH.length && performance.now() - start < 35) {
+        const t = FH[i];
+        const P = D.pipeGeometry(fhPipe(t));
+        const plug = P.Ai * t.L / (t.Q / 60000);
+        const r = D.simulate({ pipe: fhPipe(t), length: t.L, flow: t.Q, T0: 19, Tin: set.tsup, inletDelay: t.H,
+          airArea: set.air, duration: t.H + 3 * plug + 90, ...FH_GRID });
+        model[i++] = r.timeToReach(45);
+      }
+      fh.done = i;
+      drawFairheat();
+      if (i < FH.length) setTimeout(step, 0);
+    }
+    setTimeout(step, 0);
+  }
+
+  function fhStats(mfr, key) {
+    const e = [];
+    FH.forEach((t, i) => {
+      const v = key === "model" ? fh.model[i] : t.paper;
+      if (t.mfr === mfr && Number.isFinite(v)) e.push(v - (t.meas - 2.5));
+    });
+    const n = e.length;
+    const bias = e.reduce((a, b) => a + b, 0) / n;
+    const rmse = Math.sqrt(e.reduce((a, b) => a + b * b, 0) / n);
+    return { n, bias, rmse };
+  }
+
+  const signed = (v) => (!Number.isFinite(v) ? "–" : Math.abs(v) < 0.05 ? "0.0" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(1));
+
+  function drawFairheat() {
+    if (!fh) return;
+    const econ = isEcon();
+    const done = fh.done >= FH.length;
+    // statistics
+    const box = $("fh-stats");
+    box.textContent = "";
+    for (const [mfr, label] of [["A", "Maker A, the 23 tests the paper fitted its regression to"], ["B", "Maker B, 23 hold-out tests"]]) {
+      const m = fhStats(mfr, "model"), p = fhStats(mfr, "paper");
+      const d = document.createElement("div"); d.className = "vstat";
+      const k = document.createElement("span"); k.className = "k"; k.textContent = label;
+      const v = document.createElement("span"); v.className = "v";
+      const b = document.createElement("b"); b.textContent = done ? fmt(m.rmse) : "…";
+      v.append(b, document.createTextNode(done ? " s RMSE, bias " + signed(m.bias) + " s" : " running"));
+      const q = document.createElement("span"); q.className = "k";
+      q.textContent = "Paper’s regression: RMSE " + fmt(p.rmse) + " s, bias " + signed(p.bias) + " s";
+      d.append(k, v, q); box.appendChild(d);
+    }
+    // table
+    const tb = document.querySelector("#fh-table tbody");
+    if (!tb.children.length) {
+      FH.forEach((t, i) => {
+        const tr = document.createElement("tr");
+        const cells = [t.test, t.mfr, t.od + " × " + t.wall, t.L, t.Q, t.H.toFixed(1), t.meas, "", "", t.paper.toFixed(1)];
+        cells.forEach((c, j) => { const td = document.createElement("td"); td.textContent = c; if (j === 8) td.className = "err"; tr.appendChild(td); });
+        const td = document.createElement("td");
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.textContent = "Show above"; btn.id = "fh-show-" + t.test;
+        btn.setAttribute("aria-label", "Show test " + t.test + " in the model above");
+        btn.addEventListener("click", () => loadTest(i));
+        td.appendChild(btn); tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }
+    FH.forEach((t, i) => {
+      const tds = tb.children[i].children;
+      tds[7].textContent = fmt(fh.model[i]);
+      tds[8].textContent = Number.isFinite(fh.model[i]) ? signed(fh.model[i] - (t.meas - 2.5)) : "";
+    });
+    $("fh-source").textContent = "Data: Ridge and Jones, FairHeat (2022), Ref 29. Model run in your browser on an " + FH_GRID.nx +
+      "-cell grid with " + FH_GRID.nr + " wall layers" + (done ? "" : " (test " + fh.done + " of " + FH.length + ")") +
+      "; the full Python model (250 cells) gives times within 0.6 s of these. Errors are against the middle of each 5 s reading window.";
+    drawParity(econ);
+  }
+
+  function drawParity(econ) {
+    const svg = $("chart3");
+    svg.textContent = "";
+    const W = Math.round(Math.max(320, Math.min(560, svg.getBoundingClientRect().width || 560)));
+    const H = Math.round(W * 0.82);
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    const m = econ ? { l: 8, r: 40, t: 40, b: 44 } : { l: 48, r: 16, t: 14, b: 46 };
+    const hi = Math.ceil(Math.max(...FH.map((t) => t.meas), ...fh.model.filter(Number.isFinite)) / 30) * 30;
+    const X = (v) => m.l + v / hi * (W - m.l - m.r);
+    const Y = (v) => H - m.b - v / hi * (H - m.t - m.b);
+    const ticks = []; for (let v = 0; v <= hi; v += 30) ticks.push(v);
+    const g = el(svg, "g", {});
+    if (econ) {
+      for (const v of ticks) {
+        el(g, "line", { x1: m.l, x2: W - m.r + 34, y1: Y(v), y2: Y(v), class: v === 0 ? "base" : "grid" });
+        el(g, "text", { x: W - 2, y: Y(v) - 4, "text-anchor": "end" }, String(v));
+        el(g, "line", { x1: X(v), x2: X(v), y1: H - m.b, y2: H - m.b + 5, class: "axis" });
+        el(g, "text", { x: X(v), y: H - m.b + 19, "text-anchor": "middle" }, String(v));
+      }
+      el(g, "text", { x: m.l, y: Y(hi) - 6 }, "Model, s");
+      el(g, "text", { x: m.l, y: H - 6 }, "Measured, s");
+      el(g, "circle", { cx: m.l + 6, cy: 14, r: 4.5, class: "ma" });
+      el(g, "text", { x: m.l + 16, y: 18, class: "lbl" }, "Maker A");
+      el(g, "circle", { cx: m.l + 96, cy: 14, r: 4.5, class: "mb" });
+      el(g, "text", { x: m.l + 106, y: 18, class: "lbl" }, "Maker B, hold-out");
+    } else {
+      el(g, "line", { x1: m.l - 8, x2: m.l - 8, y1: Y(0), y2: Y(hi), class: "axis" });
+      el(g, "line", { x1: X(0), x2: X(hi), y1: H - m.b + 8, y2: H - m.b + 8, class: "axis" });
+      for (const v of ticks) {
+        el(g, "line", { x1: m.l - 12, x2: m.l - 8, y1: Y(v), y2: Y(v), class: "axis" });
+        el(g, "text", { x: m.l - 16, y: Y(v) + 4, "text-anchor": "end" }, String(v));
+        el(g, "line", { x1: X(v), x2: X(v), y1: H - m.b + 8, y2: H - m.b + 12, class: "axis" });
+        el(g, "text", { x: X(v), y: H - m.b + 27, "text-anchor": "middle" }, String(v));
+      }
+      el(g, "text", { x: m.l - 16, y: Y(hi) - 10, "text-anchor": "end" }, "model, s");
+      el(g, "text", { x: X(hi), y: H - 4, "text-anchor": "end" }, "measured, s");
+      el(g, "circle", { cx: m.l + 10, cy: m.t + 8, r: 4, class: "ma" });
+      el(g, "text", { x: m.l + 20, y: m.t + 12, class: "lbl" }, "Maker A");
+      el(g, "circle", { cx: m.l + 10, cy: m.t + 28, r: 4, class: "mb" });
+      el(g, "text", { x: m.l + 20, y: m.t + 32, class: "lbl" }, "Maker B, hold-out");
+    }
+    el(g, "line", { x1: X(0), y1: Y(0), x2: X(hi), y2: Y(hi), class: "diag" });
+    el(g, "text", { x: X(hi) - 4, y: Y(hi) + 16, "text-anchor": "end" }, "model = measured");
+    FH.forEach((t, i) => {
+      const v = fh.model[i];
+      if (!Number.isFinite(v)) return;
+      el(g, "line", { x1: X(t.meas - 5), x2: X(t.meas), y1: Y(v), y2: Y(v), class: "win" });
+    });
+    FH.forEach((t, i) => {
+      const v = fh.model[i];
+      if (!Number.isFinite(v)) return;
+      const c = el(g, "circle", { cx: X(t.meas - 2.5), cy: Y(v), r: 3.6, class: t.mfr === "A" ? "ma" : "mb" });
+      el(c, "title", {}, "Test " + t.test + ": maker " + t.mfr + ", " + t.od + " mm, " + t.L + " m, " + t.Q +
+        " l/min. Measured " + t.meas + " s, model " + fmt(v) + " s");
+      if (fhSelected === t.test) el(g, "circle", { cx: X(t.meas - 2.5), cy: Y(v), r: 8, class: "dot", style: "fill:none;stroke:var(--mark);stroke-width:1.5" });
+    });
+  }
+
+  function loadTest(i) {
+    const t = FH[i], set = fhSettings();
+    fhSelected = t.test;
+    pipeSel.value = "custom";
+    $("od").value = t.od; $("wall").value = t.wall; $("mat").value = "mlcp";
+    $("len").value = t.L; $("flow").value = t.Q; $("flow-range").value = Math.min(6, t.Q);
+    $("tin").value = set.tsup; $("t0").value = 19; $("hdelay").value = t.H;
+    if (Number.isFinite(set.air)) { $("air").value = "custom"; $("air-area").value = set.air; } else $("air").value = "inf";
+    $("ua").value = 0; $("dur").value = Math.ceil((Math.max(t.meas, fh.model[i] || 0) + 20) / 10) * 10;
+    run();
+    drawParity(isEcon());
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelector(".grid").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+
+  let fhTimer = null;
+  for (const id of ["fh-tsup", "fh-air"]) $(id).addEventListener("input", () => { clearTimeout(fhTimer); fhTimer = setTimeout(runFairheat, 200); });
+
+  function redraw() { drawMain(); drawNumbers(); drawSweep(); drawFairheat(); }
   let lastW = 0;
   window.addEventListener("resize", () => {
     const w = $("chart1").getBoundingClientRect().width;
-    if (Math.abs(w - lastW) > 20) { lastW = w; drawMain(); drawSweep(); }
+    if (Math.abs(w - lastW) > 20) { lastW = w; drawMain(); drawSweep(); drawFairheat(); }
   });
 
   // ---------- cross-check table ----------
@@ -518,6 +758,9 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
     pex12_1lpm: "PE-X 12 × 2.0, 5 m, 1 l/min",
     copper12_6lpm_room: "Copper 12 × 0.6, 8 m, 6 l/min, open room",
     mlcp12_4lpm_loss: "MLCP 12 × 1.6, 15 m, 4 l/min, 1.5 × 0.3 m air with losses",
+    fairheat_test1: "FairHeat test 1: MLCP 12 × 1.6, 25 m, 4 l/min",
+    fairheat_test9: "FairHeat test 9: MLCP 12 × 1.6, 5 m, 9 l/min",
+    fairheat_test37: "FairHeat test 37: MLCP 20 × 2.8, 15 m, 6 l/min",
   };
   const tb = document.querySelector("#xcheck tbody");
   for (const c of XCHECK) {
@@ -547,5 +790,6 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
   root.setAttribute("data-style", initial);
   for (const b of document.querySelectorAll("[data-set-style]")) b.setAttribute("aria-pressed", String(b.dataset.setStyle === initial));
   run();
+  runFairheat();
 })();
 </script>

@@ -150,11 +150,24 @@ The same model also runs in a browser and in a spreadsheet:
   Change the shaded cells on `Inputs`; the two dashboard sheets show the result
   in each style. Rebuild with `python excel/build_workbook.py`.
 
+Both include the FairHeat (Ref 29) field trial. The page runs all 46 tests in
+the browser (80 cells, 6 layers; within 0.6 s of the full model), shows bias and
+RMSE for each manufacturer next to the paper's own regression, plots model
+against measurement with each 5 s reading window, and lets you change the
+supply temperature and air assumption or load any test into the main model.
+The workbook's `Validation` sheet lists the 46 tests with the full model's
+predictions (`excel/ref29_tests.csv`, written by `crosscheck/ref29_tables.py`),
+computes bias and RMSE with live formulas, and the dashboards plot model against
+measurement. Entering a test number on `Inputs` runs that test live in the
+workbook (MLCP pipe, 19 °C start, hot water reaching the pipe after the measured
+HIU and manifold time H).
+
 ### Cross-check
 
 `python crosscheck/compare_js_python.py` runs the JS port against Python on five
 cases at full resolution: the outlet temperatures agree to 6 × 10⁻¹⁰ K.
-`python crosscheck/compare_excel.py` sets the workbook inputs for four cases,
+`python crosscheck/compare_excel.py` sets the workbook inputs for seven cases
+(three of them FairHeat tests, loaded by test number),
 recalculates it in LibreOffice, and compares it step by step with Python and JS
 run on the workbook's grid (`crosscheck/excel_vs_python.json`):
 
@@ -164,9 +177,15 @@ run on the workbook's grid (`crosscheck/excel_vs_python.json`):
 | PE-X 12 × 2.0, 5 m, 1 l/min | 25.09 / 25.09 / 25.09 | 2 × 10⁻¹⁰ |
 | Copper 12 × 0.6, 8 m, 6 l/min, open room | 9.08 / 9.08 / 9.08 | 1 × 10⁻⁶ |
 | MLCP 12 × 1.6, 15 m, 4 l/min, 1.5 × 0.3 m air, losses | 26.08 / 26.08 / 26.08 | 1 × 10⁻¹³ |
+| FairHeat test 1: MLCP 12 × 1.6, 25 m, 4 l/min | 51.13 / 51.13 / 51.13 | 2 × 10⁻⁷ |
+| FairHeat test 9: MLCP 12 × 1.6, 5 m, 9 l/min | 6.37 / 6.37 / 6.37 | 3 × 10⁻¹² |
+| FairHeat test 37: MLCP 20 × 2.8, 15 m, 6 l/min | 53.96 / 53.96 / 53.96 | 5 × 10⁻⁹ |
 
 The workbook's coarse grid gives delivery times within 0.1 s of the full Python
-model (200 cells, 6 layers, axial wall conduction) in all four cases.
+model (200 cells, 6 layers, axial wall conduction) in the first four cases, and
+within 0.8 s (mean 0.14 s) across the 46 FairHeat tests. The JS port run at full
+resolution matches the Python FairHeat results to 0.005 s
+(`node crosscheck/ref29_js.js results/ref29/ref29_delivery_times.csv`).
 
 ## Layout
 

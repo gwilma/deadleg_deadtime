@@ -13,6 +13,7 @@ Needs LibreOffice (soffice) with Calc, and node for the JS column.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import shutil
@@ -44,13 +45,21 @@ CASES = [
     dict(id="mlcp12_4lpm_loss", Material="MLCP", OD_mm=12, Wall_mm=1.6, L=15, Q_lpm=4, T_0=19, Tin=50,
          AirArea=0.45, AirFixed="No", UAenv=2, Tenv=15),
 ]
+# FairHeat (Ref 29) tests, loaded in the workbook by their number alone
+for _r in csv.DictReader(open(HERE.parent / "excel" / "ref29_tests.csv")):
+    if int(_r["test"]) in (1, 9, 37):
+        CASES.append(dict(id=f"fairheat_test{_r['test']}", TestNo=int(_r["test"]), Material="MLCP",
+                          OD_mm=float(_r["OD_mm"]), Wall_mm=float(_r["wall_mm"]), L=float(_r["length_m"]),
+                          Q_lpm=float(_r["flow_lpm"]), T_0=19, Tin=50, H_delay=float(_r["H_s"]),
+                          AirArea=0.01, AirFixed="Yes", UAenv=0, Tenv=19))
 
 
 def set_inputs(src: Path, dst: Path, case: dict) -> None:
     wb = openpyxl.load_workbook(src)
-    for k, v in case.items():
-        if k == "id":
-            continue
+    keys = ["TestNo"] if "TestNo" in case else [k for k in case if k != "id"]
+    for k in keys:
+        v = case[k]
+        k = k + "_in" if k + "_in" in wb.defined_names else k
         sheet, ref = next(iter(wb.defined_names[k].destinations))
         wb[sheet][ref.replace("$", "")] = v
     wb.save(dst)
@@ -79,14 +88,16 @@ def pipe_for(case):
     key = PRESET_KEY.get((case["Material"], case["OD_mm"], case["Wall_mm"]))
     if key:
         return PRESETS[key], key
-    return make_pipe(case["OD_mm"] / 1000, case["Wall_mm"] / 1000, MAT[case["Material"]]), None
+    return make_pipe(case["OD_mm"], case["Wall_mm"], MAT[case["Material"]]), None
 
 
 def run_python(case, dt):
     pipe, _ = pipe_for(case)
+    H, T0, Tin = case.get("H_delay", 0), case["T_0"], case["Tin"]
+    inlet = ([0.0, H - 1e-3, H + 1e-3, 1e5], [T0, T0, Tin, Tin]) if H > 0 else Tin
     air = math.inf if case["AirFixed"] == "Yes" else case["AirArea"] * case["L"]
     sc = Scenario(pipe, length=case["L"], flow=case["Q_lpm"], duration=STEPS * dt,
-                  T_initial=case["T_0"], T_inlet=case["Tin"], air_volume=air,
+                  T_initial=case["T_0"], T_inlet=inlet, air_volume=air,
                   air_loss_UA=case["UAenv"], T_environment=case["Tenv"],
                   n_axial=NX, n_radial=NR, wall_axial_conduction=False)
     return simulate(sc)
@@ -98,7 +109,7 @@ def run_js(cases):
         _, key = pipe_for(c)
         js_cases.append(dict(id=c["id"], pipe=key or dict(od=c["OD_mm"] / 1000, wall=c["Wall_mm"] / 1000,
                                                           material={"Copper": "copper", "PE-X": "pex", "MLCP": "mlcp"}[c["Material"]]),
-                             length=c["L"], flow=c["Q_lpm"], T0=c["T_0"], Tin=c["Tin"],
+                             length=c["L"], flow=c["Q_lpm"], T0=c["T_0"], Tin=c["Tin"], inletDelay=c.get("H_delay", 0),
                              airArea="inf" if c["AirFixed"] == "Yes" else c["AirArea"],
                              airUA=c["UAenv"], Tenv=c["Tenv"], duration=1e9, maxSteps=STEPS))
     with tempfile.TemporaryDirectory() as d:

@@ -98,5 +98,80 @@
    "python": NaN,
    "js": NaN
   }
+ },
+ {
+  "id": "fairheat_test1",
+  "steps": 360,
+  "dt": 0.570199066626547,
+  "max_dTout_excel_python": 1.9798661554659702e-07,
+  "max_dTair_excel_python": 0.0,
+  "max_dTout_excel_js": 1.6342482922482304e-13,
+  "max_dTout_js_python": 1.979865373868961e-07,
+  "max_dt_excel_python": 1.3926637620897964e-12,
+  "t40": {
+   "excel": 42.69211943143454,
+   "python": 42.69211959707637,
+   "js": 42.69211943143458
+  },
+  "t45": {
+   "excel": 51.12687115672521,
+   "python": 51.12687133741971,
+   "js": 51.12687115672534
+  },
+  "t50": {
+   "excel": NaN,
+   "python": NaN,
+   "js": NaN
+  }
+ },
+ {
+  "id": "fairheat_test9",
+  "steps": 360,
+  "dt": 0.0506843614779153,
+  "max_dTout_excel_python": 3.446132268436486e-12,
+  "max_dTair_excel_python": 0.0,
+  "max_dTout_excel_js": 3.453237695794087e-12,
+  "max_dTout_js_python": 4.263256414560601e-14,
+  "max_dt_excel_python": 1.2789769243681803e-13,
+  "t40": {
+   "excel": 5.807185043161026,
+   "python": 5.807185043161042,
+   "js": 5.807185043161041
+  },
+  "t45": {
+   "excel": 6.365352400676776,
+   "python": 6.365352400677098,
+   "js": 6.36535240067709
+  },
+  "t50": {
+   "excel": NaN,
+   "python": NaN,
+   "js": NaN
+  }
+ },
+ {
+  "id": "fairheat_test37",
+  "steps": 360,
+  "dt": 0.610725611857856,
+  "max_dTout_excel_python": 5.235534672465292e-09,
+  "max_dTair_excel_python": 0.0,
+  "max_dTout_excel_js": 2.589274572528666e-09,
+  "max_dTout_js_python": 2.646260099936626e-09,
+  "max_dt_excel_python": 1.5347723092418164e-12,
+  "t40": {
+   "excel": 37.93963620485333,
+   "python": 37.93963621430832,
+   "js": 37.93963620953214
+  },
+  "t45": {
+   "excel": 53.95654519892022,
+   "python": 53.956545214261396,
+   "js": 53.95654520646258
+  },
+  "t50": {
+   "excel": NaN,
+   "python": NaN,
+   "js": NaN
+  }
  }
 ]

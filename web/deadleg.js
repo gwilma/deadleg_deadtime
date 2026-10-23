@@ -83,7 +83,8 @@
   /**
    * simulate(s): s = {pipe: preset key or {od, wall, material}, length, flow (l/min),
    *   duration (s), T0, Tin, airArea (m2 per m; Infinity = fixed air), airUA (W/K),
-   *   Tenv, nx, nr, axial (bool), hInner, hOuter (optional overrides), maxSteps}
+   *   Tenv, nx, nr, axial (bool), hInner, hOuter (optional overrides), maxSteps,
+   *   inletDelay (s: the inlet stays at T0 until then, then steps to Tin), TrefWater}
    */
   function simulate(s) {
     const P = pipeGeometry(typeof s.pipe === "string" ? PRESETS[s.pipe] : s.pipe);
@@ -91,7 +92,11 @@
     const nx = s.nx ?? 200, nr = s.nr ?? 6, L = s.length;
     const T0 = s.T0 ?? 20, Tin = s.Tin ?? 55, Tenv = s.Tenv ?? T0;
     const dx = L / nx;
-    const rhoCpW = water.density(0.5 * (T0 + Tin)) * water.cp(0.5 * (T0 + Tin));
+    const H = s.inletDelay ?? 0;
+    const inlet = (time) => (time < H ? T0 : Tin);
+    // as in the Python model: water rho*c at the mean of T0 and the inlet temperature at t = 0
+    const Tref = s.TrefWater ?? 0.5 * (T0 + inlet(0));
+    const rhoCpW = water.density(Tref) * water.cp(Tref);
     const Cw = rhoCpW * P.Ai;
     const u = s.flow / 60000 / P.Ai;
     const dt = dx / u;
@@ -198,8 +203,9 @@
 
       const Tout = Tw[nx - 1];
       for (let i = nx - 1; i > 0; i--) Tw[i] = Tw[i - 1];
-      Tw[0] = Tin;
-      Ein += Cw * dx * (Tin - T0);
+      const TinNow = inlet(t + dt / 2);
+      Tw[0] = TinNow;
+      Ein += Cw * dx * (TinNow - T0);
       Eout += Cw * dx * (Tout - T0);
       vol += P.Ai * dx * 1000;
 

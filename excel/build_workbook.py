@@ -25,6 +25,7 @@ at the tap).
 
 from __future__ import annotations
 
+import csv
 import sys
 from pathlib import Path
 
@@ -93,6 +94,7 @@ inp["A2"] = ("Edit the shaded cells. Every other number in the workbook is a liv
              "Results and charts are on the two Dashboard sheets.")
 inp["A2"].font = note_font
 
+OVERRIDDEN = {"Material", "OD_mm", "Wall_mm", "L", "Q_lpm", "T_0", "Tin", "H_delay", "AirFixed"}
 rows = [
     ("Pipe", None, None, None),
     ("Pipe material", "Copper", "", "Copper, PE-X, MLCP or Custom (then fill in the custom properties below)"),
@@ -102,7 +104,8 @@ rows = [
     ("Operating conditions", None, None, None),
     ("Flow rate, Q", 3.0, "l/min", ""),
     ("Starting temperature of water, pipe and air, T0", 20.0, "°C", ""),
-    ("Inlet water temperature, Tin", 55.0, "°C", "Constant from the moment the tap opens"),
+    ("Inlet water temperature, Tin", 55.0, "°C", "Constant once it reaches the pipe inlet"),
+    ("Hot water reaches the pipe inlet after, H", 0.0, "s", "0 = at once; the inlet stays at T0 until then"),
     ("Air body", None, None, None),
     ("Air cross-section per metre of pipe", 0.01, "m²", "0.01 = a 100 × 100 mm void; 0.45 = a 1.5 × 0.3 m void"),
     ("Hold the air at T0 (a large room)?", "No", "", "Yes or No"),
@@ -117,6 +120,9 @@ rows = [
     ("Threshold 1", 40.0, "°C", ""),
     ("Threshold 2", 45.0, "°C", ""),
     ("Threshold 3", 50.0, "°C", ""),
+    ("FairHeat field trial (Ref 29)", None, None, None),
+    ("Run FairHeat test number", 0, "", "1–46 from the Validation sheet; 0 = use the inputs above"),
+    ("FairHeat supply temperature", 50.0, "°C", "Steady HIU outlet seen in the paper's traces"),
 ]
 names = {
     "Pipe material": "Material", "Outside diameter": "OD_mm", "Wall thickness": "Wall_mm",
@@ -126,6 +132,8 @@ names = {
     "Heat loss from the air body, UA_env": "UAenv", "Environment temperature, T_env": "Tenv",
     "Conductivity, k_p": "Custom_k", "Density, ρ_p": "Custom_rho", "Specific heat, c_p": "Custom_cp",
     "Outer-surface emissivity, ε": "Custom_eps", "Threshold 1": "Thr_1", "Threshold 2": "Thr_2", "Threshold 3": "Thr_3",
+    "Hot water reaches the pipe inlet after, H": "H_delay", "Run FairHeat test number": "TestNo",
+    "FairHeat supply temperature": "FH_Tsup",
 }
 r = 4
 for label, val, unit, note in rows:
@@ -142,15 +150,20 @@ for label, val, unit, note in rows:
     c.alignment = Alignment(horizontal="right")
     inp.cell(r, 3, unit).font = body_font
     inp.cell(r, 4, note).font = note_font
-    name(names[label], f"Inputs!$B${r}")
+    # a selected FairHeat test overrides these inputs: the cell holds the user's value, the
+    # name points at the value in use (Derived sheet)
+    name(names[label] + ("_in" if names[label] in OVERRIDDEN else ""), f"Inputs!$B${r}")
     r += 1
 
 dv = DataValidation(type="list", formula1='"Copper,PE-X,MLCP,Custom"', allow_blank=False)
 inp.add_data_validation(dv)
-dv.add(wb.defined_names["Material"].attr_text.split("!")[1].replace("$", ""))
+dv.add(wb.defined_names["Material_in"].attr_text.split("!")[1].replace("$", ""))
 dv2 = DataValidation(type="list", formula1='"Yes,No"', allow_blank=False)
 inp.add_data_validation(dv2)
-dv2.add(wb.defined_names["AirFixed"].attr_text.split("!")[1].replace("$", ""))
+dv2.add(wb.defined_names["AirFixed_in"].attr_text.split("!")[1].replace("$", ""))
+dv3 = DataValidation(type="whole", operator="between", formula1="0", formula2="46", allow_blank=False)
+inp.add_data_validation(dv3)
+dv3.add(wb.defined_names["TestNo"].attr_text.split("!")[1].replace("$", ""))
 
 # Material table
 r += 1
@@ -188,6 +201,15 @@ def lookup(col):
 
 
 derived = [
+    ("Material", "Material in use", 'IF(TestNo>0,"MLCP",Material_in)', ""),
+    ("OD_mm", "Outside diameter in use", "IF(TestNo>0,INDEX(FH_OD,TestNo),OD_mm_in)", "mm"),
+    ("Wall_mm", "Wall thickness in use", "IF(TestNo>0,INDEX(FH_Wall,TestNo),Wall_mm_in)", "mm"),
+    ("L", "Length in use", "IF(TestNo>0,INDEX(FH_L,TestNo),L_in)", "m"),
+    ("Q_lpm", "Flow in use", "IF(TestNo>0,INDEX(FH_Q,TestNo),Q_lpm_in)", "l/min"),
+    ("T_0", "Starting temperature in use", "IF(TestNo>0,19,T_0_in)", "°C"),
+    ("Tin", "Inlet temperature in use", "IF(TestNo>0,FH_Tsup,Tin_in)", "°C"),
+    ("H_delay", "Hot water reaches the inlet after", "IF(TestNo>0,INDEX(FH_H,TestNo),H_delay_in)", "s"),
+    ("AirFixed", "Air held at T0?", 'IF(TestNo>0,"Yes",AirFixed_in)', ""),
     ("k_p", "Wall conductivity", lookup(2).format(c="Custom_k"), "W/m K"),
     ("rho_p", "Wall density", lookup(3).format(c="Custom_rho"), "kg/m³"),
     ("cp_p", "Wall specific heat", lookup(4).format(c="Custom_cp"), "J/kg K"),
@@ -201,7 +223,7 @@ derived = [
     ("dx", "Cell length dx = L/40", f"L/{NX}", "m"),
     ("u", "Mean water velocity u", "Q_lpm/60000/Ai", "m/s"),
     ("dt", "Time step dt = dx/u", "dx/u", "s"),
-    ("Tref", "Temperature for water ρc", "(T_0+Tin)/2", "°C"),
+    ("Tref", "Temperature for water ρc (mean of T0 and the inlet at t = 0)", "IF(H_delay>0,T_0,(T_0+Tin)/2)", "°C"),
     ("rhoCw", "Water ρ_w c_w at Tref",
      "1000*(1-(Tref+288.9414)/(508929.2*(Tref+68.12963))*(Tref-3.9863)^2)"
      "*(4217.4-3.720283*Tref+0.1412855*Tref^2-0.002654387*Tref^3+0.00002093236*Tref^4)", "J/m³ K"),
@@ -332,7 +354,8 @@ for k in range(STEPS):
         if row == FIRST:
             twin = "=T_0"
         elif i == 0:
-            twin = "=Tin"
+            # inlet temperature at the middle of the previous step
+            twin = f"=IF(({k - 1}+0.5)*dt<H_delay,T_0,Tin)"
         else:
             twin = f"=x_0!{COLS[i - 1]}{row - 1}"
         sheets["Tw_in"][f"{col}{row}"] = twin
@@ -389,7 +412,7 @@ for k in range(STEPS):
     row = FIRST + k
     res.cell(row, 1, k)
     res.cell(row, 2, f"=({k}+0.5)*dt")
-    res.cell(row, 3, "=Tin")
+    res.cell(row, 3, f"=IF(({k}+0.5)*dt<H_delay,T_0,Tin)")
     res.cell(row, 4, f"=x_0!{CN}{row}")
     res.cell(row, 5, f"=Air!E{row}")
     res.cell(row, 6, f"=({k}+1)*Ai*dx*1000")
@@ -405,6 +428,95 @@ for k in range(STEPS):
 res.freeze_panes = "A2"
 name("ResT", f"Results!$B${FIRST}:$B${LAST}")
 name("ResOut", f"Results!$D${FIRST}:$D${LAST}")
+
+
+# ------------------------------------------------------------- Validation ----
+# The 46 FairHeat (Ref 29) tests: inputs, measured times, and the model's predictions
+# (crosscheck/ref29_tables.py writes excel/ref29_tests.csv). Any test can also be run
+# live in this workbook by entering its number on the Inputs sheet.
+tests = list(csv.DictReader(open(Path(__file__).with_name("ref29_tests.csv"))))
+NT = len(tests)
+val = wb.create_sheet("Validation", 3)
+val.sheet_view.showGridLines = False
+val["A1"] = "Against the FairHeat field trial (Ridge & Jones, 2022, Ref 29)"
+val["A1"].font = title_font
+notes = [
+    "46 tests: an HIU feeds a manifold and then 5–25 m of MLCP pipe, all at about 19 °C after a cold flush. "
+    "The probe was read every 5 s; the measured time is the first reading at or above 45 °C.",
+    "Model inputs, with no fitting: inlet at 19 °C until H (the measured HIU + manifold time), then the supply "
+    "temperature on the Inputs sheet (50 °C); homogenised MLCP wall; air held at 19 °C.",
+    "Errors are measured against the middle of each 5 s reading window (measured − 2.5 s), because the true "
+    "crossing lies up to 5 s before the reading.",
+]
+for i, t in enumerate(notes):
+    val.cell(2 + i, 1, t).font = note_font
+VH = 13  # header row of the table
+V1, VN = VH + 1, VH + NT
+heads = ["Test", "Maker", "OD, mm", "Wall, mm", "Length, m", "Flow, l/min", "H, s", "Measured, s",
+         "Model, s", "Model error, s", "Model on this workbook's grid, s", "Paper's regression, s",
+         "Regression error, s", "Model, 1.5 × 0.3 m air, s", "Measured, mid-window, s"]
+widths = [6, 7, 8, 9, 10, 10, 7, 11, 9, 11, 16, 13, 13, 14, 14]
+for j, (h, w) in enumerate(zip(heads, widths)):
+    c = val.cell(VH, 1 + j, h)
+    c.font = Font(name=SERIF, size=10, italic=True, color=INK)
+    c.alignment = Alignment(wrap_text=True, horizontal="left" if j < 2 else "right", vertical="bottom")
+    c.border = Border(bottom=Side(style="thin", color=INK))
+    val.column_dimensions[get_column_letter(1 + j)].width = w
+val.row_dimensions[VH].height = 42
+for i, t in enumerate(tests):
+    row = V1 + i
+    vals = [int(t["test"]), t["manufacturer"], float(t["OD_mm"]), float(t["wall_mm"]), float(t["length_m"]),
+            float(t["flow_lpm"]), float(t["H_s"]), float(t["measured_s"]), float(t["model_full_s"]),
+            f"=I{row}-(H{row}-2.5)", float(t["model_grid_s"]), float(t["paper_formula_s"]),
+            f"=L{row}-(H{row}-2.5)", float(t["model_air_1.5x0.3_s"]), f"=H{row}-2.5"]
+    fmts = ["0", "@", "0", "0.0#", "0", "0", "0.0", "0", "0.0", "+0.0;−0.0;0.0", "0.0", "0.0", "+0.0;−0.0;0.0", "0.0", "0.0"]
+    for j, (v, fm) in enumerate(zip(vals, fmts)):
+        c = val.cell(row, 1 + j, v)
+        c.font = body_font
+        c.number_format = fm
+        if j == 1:
+            c.alignment = Alignment(horizontal="left")
+        if i == NT - 1:
+            c.border = Border(bottom=Side(style="thin", color=INK))
+for nm, col in (("FH_Mfr", "B"), ("FH_OD", "C"), ("FH_Wall", "D"), ("FH_L", "E"), ("FH_Q", "F"), ("FH_H", "G"),
+                ("FH_Meas", "H"), ("FH_Model", "I"), ("FH_Err", "J"), ("FH_Grid", "K"), ("FH_PaperErr", "M"),
+                ("FH_Mid", "O")):
+    name(nm, f"Validation!${col}${V1}:${col}${VN}")
+# reference line for the parity chart
+val.cell(V1, 17, 0); val.cell(V1, 18, 0)
+val.cell(V1 + 1, 17, 180); val.cell(V1 + 1, 18, 180)
+for rr_ in (V1, V1 + 1):
+    for cc in (17, 18):
+        val.cell(rr_, cc).font = Font(name=SERIF, size=8, color="FFFFFF")
+
+# summary statistics, live formulas over the table
+val.cell(6, 1, "Summary").font = head_font
+for j, h in enumerate(["Tests", "Model bias, s", "Model RMSE, s", "Regression bias, s", "Regression RMSE, s"]):
+    c = val.cell(7, 3 + 2 * j, h)
+    c.font = Font(name=SERIF, size=10, italic=True, color=INK)
+    c.alignment = Alignment(horizontal="right", wrap_text=True)
+val.row_dimensions[7].height = 28
+for k, (mfr, label) in enumerate((("A", "Manufacturer A (the paper fitted its regression to these)"),
+                                  ("B", "Manufacturer B (hold-out)"))):
+    row = 8 + k
+    val.cell(row, 1, label).font = body_font
+    cells = [f'=COUNTIF(FH_Mfr,"{mfr}")', f'=AVERAGEIF(FH_Mfr,"{mfr}",FH_Err)',
+             f'=SQRT(SUMPRODUCT((FH_Mfr="{mfr}")*FH_Err^2)/COUNTIF(FH_Mfr,"{mfr}"))',
+             f'=AVERAGEIF(FH_Mfr,"{mfr}",FH_PaperErr)',
+             f'=SQRT(SUMPRODUCT((FH_Mfr="{mfr}")*FH_PaperErr^2)/COUNTIF(FH_Mfr,"{mfr}"))']
+    for j, f in enumerate(cells):
+        c = val.cell(row, 3 + 2 * j, f)
+        c.font = Font(name=SERIF, size=11, bold=(j in (1, 2)), color=INK)
+        c.number_format = "0" if j == 0 else "+0.0;−0.0;0.0" if j in (1, 3) else "0.0"
+    name(f"FH_Bias{mfr}", f"Validation!$E${row}")
+    name(f"FH_Rmse{mfr}", f"Validation!$G${row}")
+val.cell(10, 1, "Selected test, run live in this workbook").font = body_font
+live = ('=IF(TestNo=0,"enter a test number on the Inputs sheet","Test "&TestNo&": measured "&INDEX(FH_Meas,TestNo)'
+        '&" s; this workbook "&IFERROR(TEXT(MIN(Results!H2:H361)/(COUNT(Results!H2:H361)>0),"0.0")&" s","not reached")'
+        '&"; Python on the same grid "&TEXT(INDEX(FH_Grid,TestNo),"0.0")&" s; full model "&TEXT(INDEX(FH_Model,TestNo),"0.0")&" s")')
+val.cell(10, 3, live).font = Font(name=SERIF, size=11, italic=True, color=INK)
+val.cell(11, 1, "If the thresholds on the Inputs sheet are changed, \"this workbook\" reports threshold 2.").font = note_font
+val.freeze_panes = f"C{V1}"
 
 
 # ------------------------------------------------------------- Dashboards ----
@@ -423,6 +535,7 @@ def metric_rows():
         ("Outlet at end of run", f"=Results!D{LAST}", "°C", "0.0"),
         ("Air at end of run", f"=Results!E{LAST}", "°C", "0.0"),
         ("Time covered", "=Tmax", "s", "0.0"),
+        ("FairHeat test: measured to 45 °C", '=IF(TestNo>0,INDEX(FH_Meas,TestNo),"none selected")', "s", "0"),
     ]
 
 
@@ -444,8 +557,8 @@ def build_dashboard(title, theme):
     tufte = theme == "tufte"
     face = SERIF if tufte else SANS
     bg = PatternFill("solid", fgColor=TUFTE_BG if tufte else "FFFFFF")
-    for rr_ in range(1, 45):
-        for cc in range(1, 16):
+    for rr_ in range(1, 58):
+        for cc in range(1, 22):
             ws.cell(rr_, cc).fill = bg
     ws.column_dimensions["A"].width = 2
     ws.column_dimensions["B"].width = 9
@@ -527,6 +640,54 @@ def build_dashboard(title, theme):
     ch.graphical_properties = GraphicalProperties(ln=LineProperties(noFill=True))
     ch.plot_area.graphicalProperties = GraphicalProperties(ln=LineProperties(noFill=True))
     ws.add_chart(ch, "G3")
+    # model against measured for the 46 FairHeat tests
+    pc = ScatterChart()
+    pc.style = 13
+    pc.height = 11
+    pc.width = 13
+    pc.legend.position = "t"
+    pa = (INK, INK) if tufte else (ECON_BLUE, ECON_BLUE)
+    pb = ("8C8C8C", "8C8C8C") if tufte else (ECON_RED, ECON_RED)
+    split = V1 + sum(1 for t in tests if t["manufacturer"] == "A")
+    for label, r1, r2, (edge, fill) in (("Maker A", V1, split - 1, pa), ("Maker B (hold-out)", split, VN, pb)):
+        s = Series(Reference(val, min_col=9, min_row=r1, max_row=r2), Reference(val, min_col=15, min_row=r1, max_row=r2),
+                   title=label)
+        s.marker.symbol = "circle"
+        s.marker.size = 6
+        s.marker.graphicalProperties = GraphicalProperties(solidFill=fill, ln=LineProperties(solidFill=edge, w=12700))
+        s.graphicalProperties = GraphicalProperties(ln=LineProperties(noFill=True))
+        pc.series.append(s)
+    s = Series(Reference(val, min_col=18, min_row=V1, max_row=V1 + 1), Reference(val, min_col=17, min_row=V1, max_row=V1 + 1),
+               title="Model = measured")
+    s.marker.symbol = "none"
+    s.graphicalProperties = line(GREY if tufte else "758D99", 0.75, "dash")
+    pc.series.append(s)
+    pc.x_axis.title = "Measured, middle of the 5 s reading window, s"
+    pc.y_axis.title = "Model, s"
+    for ax in (pc.x_axis, pc.y_axis):
+        ax.scaling.min = 0
+        ax.scaling.max = 180
+        ax.majorUnit = 30
+        ax.number_format = "0"
+        ax.delete = False
+        ax.txPr = chart_text(face)
+        ax.majorTickMark = "out"
+    pc.x_axis.majorGridlines = None
+    if tufte:
+        pc.y_axis.majorGridlines = None
+        pc.x_axis.graphicalProperties = line(INK, 0.5)
+        pc.y_axis.graphicalProperties = line(INK, 0.5)
+    else:
+        pc.y_axis.majorGridlines.spPr = line(ECON_GRID, 0.75)
+        pc.x_axis.graphicalProperties = line(INK, 0.75)
+        pc.y_axis.graphicalProperties = GraphicalProperties(ln=LineProperties(noFill=True))
+    pc.plot_area.graphicalProperties = GraphicalProperties(ln=LineProperties(noFill=True))
+    ws.add_chart(pc, "G29")
+    ws.cell(27, 7, "Against the FairHeat field trial: 46 tests, no fitting").font = Font(
+        name=face, size=12, italic=tufte, bold=not tufte, color=INK)
+    ws.cell(53, 7, ('="Maker A: bias "&TEXT(FH_BiasA,"+0.0;-0.0")&" s, RMSE "&TEXT(FH_RmseA,"0.0")&" s.  '
+                    'Maker B: bias "&TEXT(FH_BiasB,"+0.0;-0.0")&" s, RMSE "&TEXT(FH_RmseB,"0.0")&" s.  Details on the Validation sheet."')
+                ).font = Font(name=face, size=9, italic=tufte, color="595959")
     if tufte:
         ws.cell(26, 7, "Outlet (black), inlet (dashed grey) and air (thin grey) temperatures.").font = Font(
             name=face, size=9, italic=True, color="595959")
@@ -536,8 +697,8 @@ def build_dashboard(title, theme):
 build_dashboard("Dashboard (Economist)", "economist")
 build_dashboard("Dashboard (Tufte)", "tufte")
 
-# order: Dashboard (Tufte), Dashboard (Economist), Inputs, Results, Derived, then grids
-order = ["Dashboard (Tufte)", "Dashboard (Economist)", "Inputs", "Results", "Derived"]
+# order: Dashboard (Tufte), Dashboard (Economist), Inputs, Validation, Results, Derived, then grids
+order = ["Dashboard (Tufte)", "Dashboard (Economist)", "Inputs", "Validation", "Results", "Derived"]
 wb._sheets = [wb[n] for n in order] + [s for s in wb._sheets if s.title not in order]
 wb.active = 0
 
