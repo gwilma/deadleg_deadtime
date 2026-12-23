@@ -19,6 +19,7 @@ plots = [
     "pillow>=13.0; python_version >= '3.11'",
     "pillow>=12.3; python_version < '3.11'",
 ]
+excel = ["openpyxl"]  # excel/build_workbook.py and crosscheck/compare_excel.py
 test = ["pytest>=9.0.3"]
 
 [tool.setuptools]
