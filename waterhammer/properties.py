@@ -81,7 +81,7 @@ class WallMaterial:
 COPPER = WallMaterial("copper", [(0, 117e9), (100, 115e9)], 0.34, 1.5e-6)
 STAINLESS = WallMaterial("stainless steel", [(0, 195e9), (100, 190e9)], 0.30, 1.5e-6)
 # Plastics: the DYNAMIC modulus, for a load lasting milliseconds. It is two to three times
-# the data-sheet tensile or flexural value (PE-X about 0.6-0.9 GPa at 20 C), and using the
+# the data-sheet tensile or flexural value (PE-X about 0.5-0.7 GPa at 20 C), and using the
 # data-sheet value under-predicts the surge by about half: see docs/water-hammer.md, section 3.
 # PE-X is fitted to the NAHB (2009) surge tests at 12 C and 54 C; the 80 C point is extrapolated.
 PEX = WallMaterial("PE-X", [(12, 2.0e9), (20, 1.7e9), (40, 1.1e9), (55, 0.80e9), (80, 0.45e9)], 0.46, 7e-6)

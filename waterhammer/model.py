@@ -39,7 +39,7 @@ from .properties import (
 # matters. See docs/water-hammer.md for where these come from.
 VALVE_CLOSURE_TIMES: dict[str, float] = {
     "solenoid": 0.01,  # washing machine, dishwasher, sensor tap, electric shower, WC flush valve
-    "single_lever_mixer": 0.1,  # lever flicked shut; ceramic cartridge
+    "single_lever_mixer": 0.05,  # a normal 0.1 s push of the lever: the flow stops late in the travel
     "quarter_turn": 0.15,  # ceramic-disc quarter-turn tap or ball valve, closed briskly
     "thermostatic_shower": 0.3,
     "screw_down": 1.0,  # traditional compression (washer) tap

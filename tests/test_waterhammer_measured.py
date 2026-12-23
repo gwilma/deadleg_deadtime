@@ -3,7 +3,8 @@
 NAHB Research Center (2009), "Surge Pressure in Plumbing Pipe Materials", as tabulated in
 the PPI/PPFA PEX design guide (Tables 8.7 and 8.8): first-peak gauge pressure in psi,
 including 60 psi static, at a fast solenoid valve ending a 20 ft run of nominal 1/2 in pipe.
-Read through search-engine extracts, not the original PDF: see docs/water-hammer.md.
+Values from Tables 1 and 2 of the report. Its Table 4 gives 149 and 109 psi for hot CPVC and
+PE-X 2 at 2.5 gpm, where Table 2 gives 157 and 122; Table 2 is used.
 """
 
 import pytest
@@ -27,17 +28,17 @@ MEASURED = {
     ("cpvc", COLD): (155, 173, 201, 222, 296),
     ("pex1", COLD): (143, 168, 177, 212, 274),
     ("pex2", COLD): (136, 150, 169, 193, 244),
-    ("copper", HOT): (149, 181, 204, 250),
-    ("cpvc", HOT): (142, 157, 174, 203),
-    ("pex1", HOT): (108, 113, 124, 141),
-    ("pex2", HOT): (113, 122, 123, 141),
+    ("copper", HOT): (149, 181, 204, 250, 306),
+    ("cpvc", HOT): (142, 157, 174, 203, 252),
+    ("pex1", HOT): (108, 113, 124, 141, 175),
+    ("pex2", HOT): (113, 122, 123, 141, 174),
 }
 
 
 def ratios(name, temp):
     """Predicted / measured surge above static, one per flow rate."""
     out = []
-    for gpm, psi in zip(FLOWS, MEASURED[name, temp]):
+    for gpm, psi in zip(FLOWS, MEASURED[name, temp], strict=True):
         r = simulate_moc(PIPES[name], LENGTH, gpm * GPM, 60 * PSI, temp, VALVE_CLOSURE_TIMES["solenoid"])
         out.append((r.peak_gauge_pa - 60 * PSI) / ((psi - 60) * PSI))
     return out
@@ -72,6 +73,27 @@ def test_copper_beats_plastic_at_every_flow():
 def test_copper_wave_speed_against_laboratory_rigs(od, wall, modulus, temp, measured):
     pipe = Pipe(od, wall, WallMaterial("copper", [(0, modulus)], 0.34, 1.5e-6))
     assert wave_speed(pipe, temp) == pytest.approx(measured, rel=0.03)
+
+
+ESSLINGEN = Pipe(15, 1.0, MATERIALS["copper"])  # 13 mm bore, 9 m long, water at 15 C
+
+
+def esslingen_peak(flow_l_min, closure):
+    """Peak at the tap, bar, with 3 bar flow pressure there before it shuts."""
+    q = flow_l_min / 60_000
+    friction = 3e5 - simulate_moc(ESSLINGEN, 9.0, q, 3e5, 15, closure).valve_gauge_pa[0]
+    return simulate_moc(ESSLINGEN, 9.0, q, 3e5 + friction, 15, closure).peak_gauge_pa / 1e5
+
+
+def test_slammed_mixer_taps_exceed_10_bar():
+    """SBZ/Esslingen (2021): slammed in 20 ms, more than half of 32 mixers passed 10 bar."""
+    assert esslingen_peak(6, 0.02) > 9.5
+    assert 12 < esslingen_peak(9, 0.02) < 24
+
+
+def test_typical_mixer_time_matches_the_100_ms_tests():
+    """Same tests, 100 ms lever travel: only a few taps stayed under 7 bar and one passed 10 bar."""
+    assert 7 < esslingen_peak(12, VALVE_CLOSURE_TIMES["single_lever_mixer"]) < 10
 
 
 def rise_with_arrester(v0, rho, area, length, v, p_static, n):

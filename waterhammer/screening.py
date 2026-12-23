@@ -49,13 +49,14 @@ class Device:
 
 
 DEVICES: dict[str, Device] = {
-    "solenoid": Device("Solenoid valve (washing machine, dishwasher, electric shower)", 0.010, 0.030, False,
-                       "Fitted to NAHB (2009) copper tests, where about 0.01 s reproduces the measured peaks; "
-                       "a valve patent quotes 0.03 to 2 s for full travel."),
-    "electronic_tap": Device("Electronic (sensor) tap", 0.010, 0.030, False,
-                             "A solenoid valve inside the tap: treated as one."),
-    "lever_mixer": Device("Single-lever mixer tap", 0.020, 0.100, True,
-                          "SBZ/Esslingen tests (2021) of 32 mixers used 0.02 s (slammed) and 0.1 s."),
+    "solenoid": Device("Solenoid valve (washing machine, dishwasher, electric shower)", 0.010, 0.120, False,
+                       "The brisk time is fitted to the NAHB (2009) tests of a fast direct-acting valve. The typical time is "
+                       "for a valve that just meets the 3 bar limit in the appliance valve standard, IEC 60730-2-8."),
+    "electronic_tap": Device("Electronic (sensor) tap", 0.010, 0.120, False,
+                             "A solenoid valve inside the tap: treated as one. EN 15091 also limits the rise to 3 bar in its test."),
+    "lever_mixer": Device("Single-lever mixer tap", 0.020, 0.050, True,
+                          "VDI 6006 gives 10 to 20 ms for a fast closure. Tests at Esslingen (2021) show that a normal "
+                          "100 ms push of the lever acts like about 50 ms, because the flow stops late in the travel."),
     "quarter_turn": Device("Quarter-turn tap or ball valve", 0.050, 0.150, True, "Estimate: no measurement found."),
     "thermostatic": Device("Thermostatic mixer or shower valve", 0.100, 0.300, True, "Estimate: no measurement found."),
     "float_valve": Device("Float-operated valve", 0.200, 1.000, True,
@@ -72,7 +73,7 @@ _RATINGS = {
     "copper": [(0, 10e5)],
     "stainless steel": [(0, 10e5)],
     "PE-X": [(20, 12e5), (65, 6e5), (82, 3e5)],  # JG Speedfit literature
-    "PB": [(20, 12e5), (65, 6e5), (82, 3e5)],  # taken as PE-X push-fit
+    "PB": [(20, 12e5), (65, 6e5), (82, 3e5)],  # JG Speedfit rates its PB and PE-X alike
     "PE-RT": [(0, 10e5)],  # multilayer: typical maker's figure to 70 C, not verified
     "CPVC": [(23, 27.6e5), (82, 6.9e5)],  # FlowGuard Gold: 400 psi at 73 F, 100 psi at 180 F
 }
@@ -281,7 +282,7 @@ def _reasons(case, run, device, band, brisk, typical, surge, typical_surge, peak
         out.append(f"The velocity would have to fall from {case.velocity:.2f} to {v_ok:.2f} m/s, "
                    "which is too large a cut to rely on.")
     if band == REDUCE and device.can_be_slowed and peak <= run.rating and math.isfinite(t_ok):
-        out.append(f"A fitting that takes at least {t_ok * 1e3:.0f} ms to close also brings it within the limit.")
+        out.append(f"A fitting that shuts off the flow over at least {t_ok * 1e3:.0f} ms also brings it within the limit.")
     if band == ARRESTER and not device.can_be_slowed:
         out.append("The valve closes itself, so gentler use cannot be relied on.")
     elif band == ARRESTER and peak > run.rating:

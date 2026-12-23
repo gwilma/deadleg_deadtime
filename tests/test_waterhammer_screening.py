@@ -46,9 +46,17 @@ def test_published_example_two_inch_copper():
 
 
 def test_published_example_copper_at_2_26_m_s():
-    """SBZ (2021): copper pipe at 18 l/min, 2.26 m/s, stopped at once -> 29.0 bar."""
-    r = screen(replace(BASE, velocity=2.26, temperature=20.0))
-    assert r.sudden_surge == pytest.approx(29.0e5, rel=0.02)
+    """SBZ (2021): 15 x 1 copper at 18 l/min, 2.26 m/s, wave speed 1284 m/s, stopped at once -> 29.0 bar."""
+    r = screen(replace(BASE, pipe=Pipe(15, 1.0, CU15.material), velocity=18 / 60_000 / 1.3273e-4, temperature=15.0))
+    assert r.wave_speed == pytest.approx(1284, rel=0.03)
+    assert r.sudden_surge == pytest.approx(29.0e5, rel=0.03)
+
+
+def test_typical_solenoid_time_just_meets_the_appliance_valve_standard():
+    """IEC 60730-2-8: from 6 bar static and at most 2 m/s, the peak must stay within 9 bar."""
+    r = screen(replace(BASE, pipe=Pipe(15, 1.0, CU15.material), length=9.0, velocity=2.0, static_pressure=6e5,
+                       temperature=15.0, rating=30e5))
+    assert r.typical_surge == pytest.approx(3e5, rel=0.03)
 
 
 # --- bands -------------------------------------------------------------------

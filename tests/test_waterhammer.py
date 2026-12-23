@@ -77,8 +77,8 @@ def test_recommended_flow_passes_even_instant_closure():
 
 
 def test_limits_are_configurable():
-    base = assess_simple("pex_12x2.0", 8, 6, "single_lever_mixer")
-    loose = assess_simple("pex_12x2.0", 8, 6, "single_lever_mixer", limits=Limits(max_surge_bar=5.0))
+    base = assess_simple("pex_12x2.0", 8, 6, 0.1)
+    loose = assess_simple("pex_12x2.0", 8, 6, 0.1, limits=Limits(max_surge_bar=5.0))
     assert base.mitigation_required and not loose.mitigation_required
 
 

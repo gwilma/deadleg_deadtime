@@ -81,7 +81,7 @@
       if (velocityAllowed >= R.minVelocityFraction * v) reasons.push(`Cutting the velocity from ${cut}, with a larger pipe or a flow limiter, brings it within the limit.`);
       else if (band === "arrester") reasons.push(`The velocity would have to fall from ${cut}, which is too large a cut to rely on.`);
       if (band === "reduce" && device.can_be_slowed && peak <= rating && Number.isFinite(closureNeeded))
-        reasons.push(`A fitting that takes at least ${ms(closureNeeded)} to close also brings it within the limit.`);
+        reasons.push(`A fitting that shuts off the flow over at least ${ms(closureNeeded)} also brings it within the limit.`);
       if (band === "arrester" && !device.can_be_slowed) reasons.push("The valve closes itself, so gentler use cannot be relied on.");
       else if (band === "arrester" && peak > rating) reasons.push("Gentle use cannot be relied on when a brisk closure would exceed the rating.");
     }

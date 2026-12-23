@@ -21,7 +21,7 @@ r = assess(Inputs(PRESETS["copper_12x0.6"], 5, 4, static_pressure_bar=3.5, tempe
                   closure_time_s=0.05, limits=Limits(pressure_rating_bar=6)))
 ```
 
-Valve types: `solenoid` (0.01 s), `single_lever_mixer` (0.1 s), `quarter_turn` (0.15 s),
+Valve types: `solenoid` (0.01 s), `single_lever_mixer` (0.05 s), `quarter_turn` (0.15 s),
 `thermostatic_shower` (0.3 s), `screw_down` (1.0 s), or any closure time in seconds.
 Length is measured from the valve to the nearest reflection point (manifold, larger main, cylinder,
 expansion vessel).
