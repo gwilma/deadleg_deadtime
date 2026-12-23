@@ -19,6 +19,7 @@ Each time step is split into three operators (see docs/derivation.md):
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass, field
 from typing import Callable, Sequence
 
@@ -69,7 +70,7 @@ class Scenario:
     snapshot_times: Sequence[float] = ()
 
     def schedule(self) -> list[tuple[float, float]]:
-        if isinstance(self.flow, (int, float)):
+        if isinstance(self.flow, numbers.Real):
             if self.duration is None:
                 raise ValueError("a constant flow needs a duration")
             return [(float(self.duration), float(self.flow))]
@@ -79,7 +80,7 @@ class Scenario:
         spec = self.T_inlet
         if callable(spec):
             return spec
-        if isinstance(spec, (int, float)):
+        if isinstance(spec, numbers.Real):
             value = float(spec)
             return lambda t: value
         times, temps = (np.asarray(a, dtype=float) for a in spec)
@@ -90,8 +91,13 @@ class Scenario:
         return self.pipe.bore_area * self.length
 
     def plug_flow_time(self, flow_lpm: float | None = None) -> float:
-        """Time for pure displacement of the pipe contents, s."""
-        q = flow_lpm if flow_lpm is not None else self.schedule()[0][1]
+        """Time for pure displacement of the pipe contents, s; nan if a
+        schedule has no flow."""
+        q = flow_lpm
+        if q is None:  # the first segment in which water flows
+            q = next((q for _, q in self.schedule() if q > 0), None)
+            if q is None:
+                return math.nan
         return self.water_volume / (q / 60000.0)
 
 

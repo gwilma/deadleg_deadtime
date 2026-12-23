@@ -21,15 +21,20 @@ rebuild with `python docs/physics/make_figures.py` then `pdflatex physics.tex` t
 
 ## Quick start
 
+Needs Python 3.10 or later. Run these from the repository root.
+
 ```bash
 pip install -e ".[plots,test]"
-python -m pytest                       # verification tests (about 15 s)
+python -m pytest                       # see "Testing" below
 python -m deadleg run scenarios/copper_10mm_3lpm.json
 python examples/sweep.py               # copper and PE-X, 1-6 l/min -> results/sweep
 python examples/ref29_validation.py /path/to/ref29   # field trial comparison -> results/ref29
 python examples/ref29_validation.py /path/to/ref29 --air-area 0.45 --out results/ref29_air_1.5x0.3m
 (cd examples && python ref29_plots.py ../results/ref29_air_1.5x0.3m --air-area 0.45 --data /path/to/ref29 --fonts /path/to/SourceSansPro)
 ```
+
+The three `ref29` commands need trial data that is not in this repository (see
+"Data and licence").
 
 From Python:
 
@@ -186,6 +191,44 @@ model (200 cells, 6 layers, axial wall conduction) in the first four cases, and
 within 0.8 s (mean 0.14 s) across the 46 FairHeat tests. The JS port run at full
 resolution matches the Python FairHeat results to 0.005 s
 (`node crosscheck/ref29_js.js results/ref29/ref29_delivery_times.csv`).
+
+## Testing
+
+`python -m pytest` runs in under a minute. It checks the model against the
+analytical solutions and an energy balance, and individual calculations against
+published or hand-worked figures. One case is expected to fail (`xfail`): the
+water specific heat at 80 °C reads 3 % high
+([issue 4](https://github.com/gwilma/deadleg_deadtime/issues/4)).
+
+The tests do not cover the JavaScript port or the workbook. After changing the
+model, run the cross-checks as well:
+
+```bash
+pip install -e ".[excel]"              # openpyxl
+python crosscheck/compare_js_python.py # needs node
+python crosscheck/compare_excel.py     # needs node and LibreOffice Calc; rewrites excel_vs_python.json
+```
+
+The first prints the differences for you to read; neither fails on a large one.
+
+## Deployment
+
+Nothing is deployed: there is no server, CI or published site. The package is
+installed from a clone, and `web/deadleg.html` and `excel/deadleg.xlsx` are
+opened directly. The page asks Google Fonts for its typefaces when it is online
+and otherwise uses fonts on your computer. Rebuild the page and workbook with the
+commands above and commit the results.
+
+## Data and licence
+
+| Data | Where it is used | Source and licence |
+|---|---|---|
+| Field trial: measured delivery times, HIU times H, digitised outlet traces | `excel/ref29_tests.csv`, `results/ref29*`, the web page and workbook | Ridge and Jones, FairHeat (2022), called "Ref 29" here. **Licence and permission to republish not recorded** ([issue 5](https://github.com/gwilma/deadleg_deadtime/issues/5)) |
+| Inputs to `examples/ref29_validation.py` (`delivery_time_tests.csv` and two trace files) | the field-trial comparison | Same source. Not committed |
+| Water, air and pipe material properties; pipe sizes; heat transfer correlations | `deadleg/` | Standard published engineering values and correlations, named where known in the code |
+
+This repository has no licence file, so no permission to reuse the code is
+granted by default.
 
 ## Layout
 

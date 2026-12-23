@@ -156,5 +156,6 @@ def compare(result: Result, t_meas, T_meas, thresholds=(45.0,), sample_interval:
         out[f"model_time_to_{T:g}C_s"] = tm
         out[f"measured_time_to_{T:g}C_s"] = float(t_meas[above[0]]) if above.size else math.nan
         if sample_interval:
-            out[f"model_reading_to_{T:g}C_s"] = sample_interval * math.ceil(tm / sample_interval - 1e-9)
+            out[f"model_reading_to_{T:g}C_s"] = (
+                math.nan if math.isnan(tm) else sample_interval * math.ceil(tm / sample_interval - 1e-9))
     return out

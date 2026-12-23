@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=84.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,8 +10,17 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "scipy"]
 
 [project.optional-dependencies]
-plots = ["matplotlib", "altair", "pandas", "vl-convert-python", "pillow"]
-test = ["pytest"]
+plots = [
+    "matplotlib",
+    "altair",
+    "pandas",
+    "vl-convert-python",
+    # Pillow 13 needs Python 3.11; 12.3 is the newest release for 3.10.
+    "pillow>=13.0; python_version >= '3.11'",
+    "pillow>=12.3; python_version < '3.11'",
+]
+excel = ["openpyxl"]  # excel/build_workbook.py and crosscheck/compare_excel.py
+test = ["pytest>=9.0.3"]
 
 [tool.setuptools]
 packages = ["deadleg"]
