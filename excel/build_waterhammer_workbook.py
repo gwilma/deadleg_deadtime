@@ -1,10 +1,10 @@
 """Build excel/waterhammer.xlsx: the water hammer screening model as live
 spreadsheet formulas (no macros), mirroring waterhammer/model.py.
 
-    python excel/build_workbook.py
+    python excel/build_waterhammer_workbook.py
 
 The property tables are written from waterhammer/properties.py so the two
-implementations share one set of data. excel/check_workbook.py recalculates
+implementations share one set of data. excel/check_waterhammer_workbook.py recalculates
 the workbook with LibreOffice and compares it with the Python model.
 """
 
@@ -50,7 +50,9 @@ NOTE = Font(name="Arial", color=GREY, size=9, italic=True)
 RULE = Border(top=Side(style="thin", color=RED))
 
 MAT_KEYS = list(MATERIALS)  # copper, stainless, pex, pb, pert
-E_GRID = [0, 20, 40, 60, 80, 100]
+# every temperature at which any wall modulus table bends, so the interpolation matches Python exactly
+E_GRID = sorted({0, 100} | {t for m in [*MATERIALS.values(), ALUMINIUM] for t, _ in m.modulus})
+E_LAST = chr(ord("D") + len(E_GRID) - 1)
 
 
 def name(wb: Workbook, nm: str, ref: str) -> None:
@@ -90,11 +92,11 @@ def build() -> Path:
     name(wb, "M_key", f"Data!$A${m0}:$A${m1}")
     name(wb, "M_nu", f"Data!$B${m0}:$B${m1}")
     name(wb, "M_rough", f"Data!$C${m0}:$C${m1}")
-    name(wb, "M_E", f"Data!$D${m0}:$I${m1}")
+    name(wb, "M_E", f"Data!$D${m0}:${E_LAST}${m1}")
     for j, t in enumerate(E_GRID):  # numeric grid row for MATCH
         data.cell(row=m1 + 1, column=4 + j, value=t)
     data.cell(row=m1 + 1, column=1, value="(temperature grid)")
-    name(wb, "E_grid", f"Data!$D${m1 + 1}:$I${m1 + 1}")
+    name(wb, "E_grid", f"Data!$D${m1 + 1}:${E_LAST}${m1 + 1}")
     del grid_row
 
     data.append([])
@@ -135,7 +137,7 @@ def build() -> Path:
     # ----------------------------------------------------------------- Model
     model["A1"] = "Water hammer screening: domestic hot water pipe"
     model["A1"].font = TITLE_FONT
-    model["A2"] = ("Yellow cells are inputs. Method and sources: docs/water_hammer.md and "
+    model["A2"] = ("Yellow cells are inputs. Method and sources: docs/water-hammer.md and "
                    "docs/physics/water_hammer_physics.pdf. Same model as the Python package `waterhammer`.")
     model["A2"].font = NOTE
     model["A4"] = "Inputs"
@@ -156,7 +158,7 @@ def build() -> Path:
         ("in_valve", "Valve type", "solenoid", "", "pick 'custom' to use the row below"),
         ("in_tc", "Custom closure time", 0.05, "s", "effective closure time"),
         ("in_restraint", "Pipe restraint", "anchored", "", "anchored / expansion_joints / upstream_anchor"),
-        ("in_maxsurge", "Surge limit", 2.0, "bar", "EN 806-2 / DIN 1988-200 / VDI 6006"),
+        ("in_maxsurge", "Surge limit", 2.0, "bar", "DIN 1988-200 / VDI 6006"),
         ("in_rating", "Pipe and fitting rating", 10.0, "bar g", "at the hot water temperature"),
         ("in_vadv", "Advisory velocity", 1.5, "m/s", "UPC 610.12 hot water"),
         ("in_n", "Arrester gas index n", 1.4, "", "1.0 isothermal, 1.4 adiabatic"),
@@ -275,7 +277,8 @@ def build() -> Path:
     cval("x_ke", "=0.5*x_rho*x_area*in_L*x_v^2", "J", "kinetic energy of the column")
     cval("x_p0", "=x_ps+x_patm", "Pa abs", "arrester precharge")
     cval("x_work", "=IF(ABS(in_n-1)<1E-9,x_p0*LN((x_p0+x_darr)/x_p0),"
-         "x_p0*(((x_p0+x_darr)/x_p0)^((in_n-1)/in_n)-1)/(in_n-1))", "J/m3", "gas work per unit precharge volume")
+         "x_p0*(((x_p0+x_darr)/x_p0)^((in_n-1)/in_n)-1)/(in_n-1))-x_p0*(1-((x_p0+x_darr)/x_p0)^(-1/in_n))", "J/m3",
+         "gas work less supply work, per unit gas volume at rest pressure")
     cval("x_varr", "=IF(x_darr<=0,1E9,x_ke/x_work*1E6)", "ml", "arrester precharge volume")
     calc.column_dimensions["A"].width = 14
     calc.column_dimensions["B"].width = 18

@@ -63,8 +63,8 @@ def test_short_copper_screw_down_tap_is_fine():
 def test_solenoid_on_long_copper_needs_mitigation():
     r = assess_simple("copper_10x0.6", 8, 6, "solenoid")
     assert r.mitigation_required
-    assert r.regime == "slow"  # 2L/a ~ 12 ms < 20 ms closure
-    assert r.min_closure_time_s > 0.02
+    assert r.regime == "rapid"  # 10 ms closure < 2L/a ~ 12 ms
+    assert r.min_closure_time_s > 0.01
     # closing that slowly should then pass
     r2 = assess_simple("copper_10x0.6", 8, 6, r.min_closure_time_s * 1.01)
     assert r2.design_surge_bar <= 2.0 + 1e-6
@@ -93,7 +93,7 @@ def test_arrester_volume():
     v = arrester_volume(1000, 1e-4, 10, 2.0, 3e5, 2e5, n=1.0)
     ke = 0.5 * 1000 * 1e-4 * 10 * 4
     p0 = 3e5 + 101325
-    assert v == pytest.approx(ke / (p0 * math.log((p0 + 2e5) / p0)))
+    assert v == pytest.approx(ke / (p0 * (math.log((p0 + 2e5) / p0) - (1 - p0 / (p0 + 2e5)))))
     assert arrester_volume(1000, 1e-4, 10, 2.0, 3e5, 2e5, n=1.4) > v
 
 
@@ -106,5 +106,5 @@ def test_bad_inputs():
 
 def test_arrester_volume_reported_in_ml():
     r = assess_simple("copper_10x0.6", 8, 6, "solenoid")
-    assert 1 < r.arrester_precharge_volume_ml < 50
+    assert 20 < r.arrester_precharge_volume_ml < 50
     assert f"{r.arrester_precharge_volume_ml:.0f} ml" in r.recommendations[0]

@@ -1,6 +1,6 @@
-"""Run web/model.js under Node for several cases and compare with the Python model.
+"""Run web/waterhammer.js under Node for several cases and compare with the Python model.
 
-    python web/check_js.py      (needs node)
+    python web/check_waterhammer_js.py      (needs node)
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
-from build_page import model_js  # noqa: E402
+from build_waterhammer_page import model_js  # noqa: E402
 
 from waterhammer import MATERIALS, PRESETS, VALVE_CLOSURE_TIMES, Inputs, Limits, Pipe, assess  # noqa: E402
 
@@ -63,7 +63,7 @@ const out = cases.map(c0 => {
 console.log(JSON.stringify(out));
 """ % json.dumps(DEFAULTS)
     with tempfile.TemporaryDirectory() as d:
-        mjs = Path(d) / "model.js"
+        mjs = Path(d) / "waterhammer.js"
         mjs.write_text(model_js())
         rjs = Path(d) / "run.js"
         rjs.write_text(runner)

@@ -64,8 +64,8 @@ class WallMaterial:
     """Elastic properties of a pipe wall for the wave speed calculation.
 
     `modulus` is a table of (temperature C, Young's modulus Pa). For plastics
-    use the short-term (dynamic) modulus: a surge lasts milliseconds, so the
-    creep modulus used for pressure rating is far too low.
+    use the dynamic modulus: a surge lasts milliseconds, so both the creep modulus
+    used for pressure rating and the data-sheet tensile modulus are too low.
     """
 
     name: str
@@ -80,15 +80,18 @@ class WallMaterial:
 # Copper: EN 1057 R250 (half-hard) tube; E ~ 110-130 GPa, little change below 100 C.
 COPPER = WallMaterial("copper", [(0, 117e9), (100, 115e9)], 0.34, 1.5e-6)
 STAINLESS = WallMaterial("stainless steel", [(0, 195e9), (100, 190e9)], 0.30, 1.5e-6)
-# PE-X: short-term flexural/tensile modulus falls steeply with temperature.
-# Values are mid-range of manufacturer data (roughly 0.6-0.9 GPa at 20 C).
-# Treat as indicative; a lower modulus gives a lower wave speed, so a lower
-# Joukowsky surge but a longer critical time 2L/a.
-PEX = WallMaterial("PE-X", [(20, 0.70e9), (40, 0.55e9), (60, 0.42e9), (80, 0.32e9)], 0.46, 7e-6)
-# Polybutylene (PB-1), common UK push-fit plastic pipe.
-PB = WallMaterial("PB", [(20, 0.45e9), (40, 0.38e9), (60, 0.30e9), (80, 0.24e9)], 0.45, 7e-6)
-# PE-RT (the liner and cover of multilayer composite pipe).
-PERT = WallMaterial("PE-RT", [(20, 0.60e9), (40, 0.47e9), (60, 0.36e9), (80, 0.28e9)], 0.46, 7e-6)
+# Plastics: the DYNAMIC modulus, for a load lasting milliseconds. It is two to three times
+# the data-sheet tensile or flexural value (PE-X about 0.6-0.9 GPa at 20 C), and using the
+# data-sheet value under-predicts the surge by about half: see docs/water-hammer.md, section 3.
+# PE-X is fitted to the NAHB (2009) surge tests at 12 C and 54 C; the 80 C point is extrapolated.
+PEX = WallMaterial("PE-X", [(12, 2.0e9), (20, 1.7e9), (40, 1.1e9), (55, 0.80e9), (80, 0.45e9)], 0.46, 7e-6)
+# No surge measurements found for PB-1 or PE-RT. PE-X scaled by the ratio of published flexural
+# moduli (PBPSA: PB-1 450, PE-RT 550-650, PE-X 600 MPa), i.e. 0.75 and 1.0.
+PB = WallMaterial("PB", [(12, 1.5e9), (20, 1.28e9), (40, 0.83e9), (55, 0.60e9), (80, 0.34e9)], 0.45, 7e-6)
+PERT = WallMaterial("PE-RT", [(12, 2.0e9), (20, 1.7e9), (40, 1.1e9), (55, 0.80e9), (80, 0.45e9)], 0.46, 7e-6)
+# CPVC: published 2.98 GPa at 20 C and 2.14 GPa at 65 C (FlowGuard Gold literature), raised by
+# about a fifth for the short load, which the NAHB cold and hot tests support.
+CPVC = WallMaterial("CPVC", [(12, 3.7e9), (20, 3.55e9), (65, 2.55e9), (82, 2.2e9)], 0.40, 1.5e-6)
 ALUMINIUM = WallMaterial("aluminium", [(0, 70e9), (100, 68e9)], 0.33, 1.5e-6)
 
 MATERIALS: dict[str, WallMaterial] = {
@@ -97,6 +100,7 @@ MATERIALS: dict[str, WallMaterial] = {
     "pex": PEX,
     "pb": PB,
     "pert": PERT,
+    "cpvc": CPVC,
 }
 
 
@@ -158,6 +162,8 @@ PRESETS: dict[str, Pipe] = {
     "copper_12x0.6": Pipe(12, 0.6, COPPER, name="Copper 12 x 0.6"),
     "copper_15x0.7": Pipe(15, 0.7, COPPER, name="Copper 15 x 0.7"),
     "copper_22x0.9": Pipe(22, 0.9, COPPER, name="Copper 22 x 0.9"),
+    "stainless_15x0.6": Pipe(15, 0.6, STAINLESS, name="Stainless steel 15 x 0.6"),
+    "cpvc_16x1.5": Pipe(16, 1.5, CPVC, name="CPVC 16 x 1.5"),
     "pex_10x1.5": Pipe(10, 1.5, PEX, name="PE-X 10 x 1.5"),
     "pex_12x2.0": Pipe(12, 2.0, PEX, name="PE-X 12 x 2.0"),
     "pex_16x2.2": Pipe(16, 2.2, PEX, name="PE-X 16 x 2.2"),

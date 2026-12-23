@@ -1,5 +1,5 @@
 // Water hammer screening model: a line-for-line port of waterhammer/model.py.
-// DATA (property tables, presets, valve times) is injected by web/build_page.py
+// DATA (property tables, presets, valve times) is injected by web/build_waterhammer_page.py
 // from waterhammer/properties.py, so Python, Excel and this page share one data set.
 "use strict";
 (function (root) {
@@ -52,8 +52,8 @@
     return 0.25 / Math.pow(Math.log10(relRough / 3.7 + 5.74 / Math.pow(re, 0.9)), 2);
   }
 
-  function simulateMoc(p, length, q0, pStatic, t, tClose, restraint = "anchored", reaches = 20, periodsAfter = 6, keepTrace = false) {
-    const rho = waterDensity(t), a = waveSpeed(p, t, restraint);
+  function simulateMoc(p, length, q0, pStatic, t, tClose, restraint = "anchored", reaches = 20, periodsAfter = 6, keepTrace = false, waveSpeedFactor = 1) {
+    const rho = waterDensity(t), a = waveSpeed(p, t, restraint) * waveSpeedFactor;
     const area = p.area, d = p.D, v0 = q0 / area;
     const re = rho * v0 * d / waterViscosity(t);
     const f = frictionFactor(re, p.mat.roughness / d);
@@ -99,7 +99,7 @@
     const ke = 0.5 * rho * area * length * v * v;
     const p0 = pStaticGauge + P_ATM, ratio = (p0 + dpAllow) / p0;
     const w = Math.abs(n - 1) < 1e-9 ? p0 * Math.log(ratio) : p0 * (Math.pow(ratio, (n - 1) / n) - 1) / (n - 1);
-    return ke / w;
+    return ke / (w - p0 * (1 - Math.pow(ratio, -1 / n)));  // less the work done by the supply
   }
 
   function closureTimeForLimit(inp, q, pStatic, dpAllow, guess) {
@@ -149,6 +149,6 @@
     };
   }
 
-  const api = { DATA, makePipe, waveSpeed, simulateMoc, arresterVolume, assess, waterDensity };
+  const api = { DATA, P_ATM, interp, makePipe, waveSpeed, simulateMoc, arresterVolume, assess, waterDensity, waterVapourPressure };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.WaterHammer = api;
 })(typeof window !== "undefined" ? window : globalThis);

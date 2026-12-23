@@ -1,7 +1,7 @@
 """Recalculate excel/waterhammer.xlsx with LibreOffice for several cases and
 compare it with the Python model (MOC run with the workbook's 10 reaches).
 
-    python excel/check_workbook.py      (needs openpyxl and LibreOffice `soffice`)
+    python excel/check_waterhammer_workbook.py      (needs openpyxl and LibreOffice `soffice`)
 """
 
 from __future__ import annotations

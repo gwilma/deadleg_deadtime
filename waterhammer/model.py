@@ -15,7 +15,7 @@ Two estimates of the pressure rise at the valve are made:
    near the end of its stroke, so this is usually higher than Michaud.
 
 The verdict uses the larger of the two and compares it with the limits in
-`Limits`. Sources for every limit are in docs/water_hammer.md.
+`Limits`. Sources for every limit are in docs/water-hammer.md.
 """
 
 from __future__ import annotations
@@ -36,9 +36,9 @@ from .properties import (
 
 # Indicative effective closure times (s): the time over which the valve
 # actually throttles the flow, not the full handle travel. Measure if it
-# matters. See docs/water_hammer.md for where these come from.
+# matters. See docs/water-hammer.md for where these come from.
 VALVE_CLOSURE_TIMES: dict[str, float] = {
-    "solenoid": 0.02,  # washing machine, dishwasher, sensor tap, electric shower, WC flush valve
+    "solenoid": 0.01,  # washing machine, dishwasher, sensor tap, electric shower, WC flush valve
     "single_lever_mixer": 0.1,  # lever flicked shut; ceramic cartridge
     "quarter_turn": 0.15,  # ceramic-disc quarter-turn tap or ball valve, closed briskly
     "thermostatic_shower": 0.3,
@@ -48,9 +48,9 @@ VALVE_CLOSURE_TIMES: dict[str, float] = {
 
 @dataclass
 class Limits:
-    """Acceptance limits. Defaults and their sources: docs/water_hammer.md."""
+    """Acceptance limits. Defaults and their sources: docs/water-hammer.md."""
 
-    max_surge_bar: float = 2.0  # rise above rest pressure; EN 806-2 / DIN 1988-200 / VDI 6006
+    max_surge_bar: float = 2.0  # rise above rest pressure; DIN 1988-200 / VDI 6006 (German practice)
     max_peak_bar: float | None = None  # absolute ceiling, gauge; None = pipe/fitting rating below
     pressure_rating_bar: float = 10.0  # lowest PN of pipe/fittings at the hot water temperature
     advisory_velocity_m_s: float = 1.5  # hot water, UPC 610.12 / CDA; DIN 1988-300 allows 2 m/s
@@ -124,7 +124,8 @@ class MocResult:
 
 def simulate_moc(pipe: Pipe, length: float, flow_m3s: float, static_gauge_pa: float, t_c: float,
                  t_close: float, restraint: str = "anchored", reaches: int = 20,
-                 closure_exponent: float = 1.0, periods_after: float = 6.0) -> MocResult:
+                 closure_exponent: float = 1.0, periods_after: float = 6.0,
+                 wave_speed_factor: float = 1.0) -> MocResult:
     """Reservoir - pipe - valve MOC (Wylie & Streeter ch. 3), steady friction.
 
     The valve discharges to atmosphere; its open area fraction is
@@ -132,7 +133,7 @@ def simulate_moc(pipe: Pipe, length: float, flow_m3s: float, static_gauge_pa: fl
     pressure falls to vapour pressure the result is flagged, not modelled.
     """
     rho = water_density(t_c)
-    a = wave_speed(pipe, t_c, restraint)
+    a = wave_speed(pipe, t_c, restraint) * wave_speed_factor  # below 1 for entrained gas
     area, d = pipe.bore_area, pipe.inner_diameter
     v0 = flow_m3s / area
     re = rho * v0 * d / water_viscosity(t_c)
@@ -247,7 +248,7 @@ def assess(inp: Inputs) -> Assessment:
     checks = [
         Check("Surge above rest pressure", dp_design / 1e5, lim.max_surge_bar, "bar",
               dp_design <= dp_allow, True,
-              "EN 806-2 / DIN 1988-200 / VDI 6006: pressure rise from valve operation <= 2 bar"),
+              "DIN 1988-200 / VDI 6006: pressure rise from valve operation <= 2 bar"),
         Check("Peak pressure (gauge)", peak / 1e5, lim.peak_limit_bar(), "bar",
               peak <= lim.peak_limit_bar() * 1e5, True,
               "Must not exceed the pressure rating of pipe and fittings at temperature "
@@ -326,10 +327,13 @@ def arrester_volume(rho: float, area: float, length: float, v: float, p_static_g
     """Gas precharge volume V0 (m3) that absorbs the column's kinetic energy
     while the pressure rises from rest pressure by no more than dp_allow.
 
-    Energy balance (pipe and water elasticity ignored, so conservative):
-        1/2 rho A L v^2 = p0 V0 [ (p1/p0)^((n-1)/n) - 1 ] / (n - 1)    (n != 1)
-                        = p0 V0 ln(p1/p0)                              (n == 1)
-    with p0, p1 absolute. This is the classic air-chamber sizing method.
+    Energy balance (pipe and water elasticity and friction ignored). The supply, still at
+    p0, goes on pushing the column while the gas is compressed, so its work p0 (V0 - V1)
+    is added to the kinetic energy:
+        1/2 rho A L v^2 = p0 V0 { [r^((n-1)/n) - 1]/(n - 1) - [1 - r^(-1/n)] }    (n != 1)
+                        = p0 V0 { ln r - [1 - 1/r] }                              (n == 1)
+    with r = p1/p0, absolute. Leaving out the supply work under-sizes the vessel about
+    fivefold at a 2 bar rise; tests/test_waterhammer_measured.py checks this by integration.
     """
     if dp_allow <= 0:
         return math.inf
@@ -340,7 +344,8 @@ def arrester_volume(rho: float, area: float, length: float, v: float, p_static_g
         work_per_v0 = p0 * math.log(ratio)
     else:
         work_per_v0 = p0 * (ratio ** ((n - 1) / n) - 1) / (n - 1)
-    return ke / work_per_v0
+    supply_per_v0 = p0 * (1 - ratio ** (-1 / n))
+    return ke / (work_per_v0 - supply_per_v0)
 
 
 def assess_simple(pipe: str | Pipe, length_m: float, flow_l_min: float, valve: str | float = "single_lever_mixer",

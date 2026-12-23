@@ -14,7 +14,7 @@ plots = ["matplotlib", "altair", "pandas", "vl-convert-python", "pillow"]
 test = ["pytest"]
 
 [tool.setuptools]
-packages = ["deadleg"]
+packages = ["deadleg", "waterhammer"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

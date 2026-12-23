@@ -86,6 +86,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width:
 legend { font-family: var(--head); font-style: var(--head-style); font-size: 1.05rem; margin-bottom: 4px; padding: 0; }
 [data-style="economist"] legend { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) 92px; align-items: center; gap: 10px; }
+.row[hidden] { display: none; }
 .row label { font-size: 0.93rem; color: var(--ink); }
 .row .unit { color: var(--muted); font-size: 0.82rem; }
 input, select { font: inherit; font-size: 0.93rem; color: var(--ink); background: var(--field); border: 0;
@@ -144,6 +145,10 @@ tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
 [data-style="economist"] tbody td { border-bottom: 1px solid var(--rule); }
 .mono { font-variant-numeric: tabular-nums; }
 
+/* two views share the pipe and draw-off inputs */
+.view-switch { margin-bottom: 14px; }
+.page:not([data-view="hammer"]) .v-hammer, .page[data-view="hammer"] .v-wait { display: none !important; }
+
 /* FairHeat validation */
 .valid { margin-top: 56px; }
 .valid h2 { font-family: var(--head); font-style: var(--head-style); font-weight: var(--head-weight); font-size: 1.7rem; margin: 0 0 6px; }
@@ -180,8 +185,16 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
 </head>
 <body>
 <div class="page">
+  <div class="view-switch"><span class="style-switch" role="group" aria-label="What to work out">
+    <button type="button" id="view-wait" data-set-view="wait" aria-pressed="true">Wait for hot water</button>
+    <button type="button" id="view-hammer" data-set-view="hammer" aria-pressed="false">Water hammer</button>
+  </span></div>
   <header class="mast">
-    <div>
+    <div class="v-hammer">
+      <h1>Does this pipe need a water hammer arrester?</h1>
+      <p class="dek">The pressure pulse when a valve shuts on moving water, for the same pipe and flow as the dead leg.</p>
+    </div>
+    <div class="v-wait">
       <h1>How long until the hot water arrives?</h1>
       <p class="dek">Hot water pushed into a cold pipe: the water, the pipe wall and the air around it, all warming at once.</p>
     </div>
@@ -208,10 +221,25 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
         <div class="row"><label for="flow">Flow <span class="unit">l/min</span></label><input id="flow" type="number" step="0.1" min="0.3" max="15" value="3"></div>
         <input id="flow-range" type="range" min="1" max="6" step="0.1" value="3" aria-label="Flow, litres per minute">
         <div class="row"><label for="tin">Hot supply <span class="unit">°C</span></label><input id="tin" type="number" step="1" min="25" max="90" value="55"></div>
-        <div class="row"><label for="t0">Pipe and air at start <span class="unit">°C</span></label><input id="t0" type="number" step="1" min="0" max="40" value="20"></div>
-        <div class="row"><label for="hdelay">Hot water reaches the pipe after <span class="unit">s</span></label><input id="hdelay" type="number" step="0.5" min="0" value="0"></div>
+        <div class="row v-wait"><label for="t0">Pipe and air at start <span class="unit">°C</span></label><input id="t0" type="number" step="1" min="0" max="40" value="20"></div>
+        <div class="row v-wait"><label for="hdelay">Hot water reaches the pipe after <span class="unit">s</span></label><input id="hdelay" type="number" step="0.5" min="0" value="0"></div>
       </fieldset>
-      <fieldset>
+      <fieldset class="v-hammer">
+        <legend>Closing valve</legend>
+        <div class="row full"><select id="wh-device" aria-label="Valve that stops the flow"></select></div>
+        <div class="row" id="wh-tc-row" hidden><label for="wh-tc">Closes in <span class="unit">ms</span></label><input id="wh-tc" type="number" step="5" min="0" value="50"></div>
+        <p class="hint">Length above: measure from this valve back to the nearest point of steady pressure, such as a manifold, a much larger pipe or the cylinder.</p>
+      </fieldset>
+      <fieldset class="v-hammer">
+        <legend>Supply and pipe strength</legend>
+        <div class="row"><label for="wh-ps">Pressure at rest <span class="unit">bar</span></label><input id="wh-ps" type="number" step="0.1" min="0.2" value="3"></div>
+        <div class="row wh-wide"><label for="wh-water">Water</label><select id="wh-water"><option value="hot">Hot, as above</option><option value="cold">Cold, 10 °C</option></select></div>
+        <div class="row wh-wide"><label for="wh-wall">Pipe wall</label><select id="wh-wall"><option value="">As above</option></select></div>
+        <div class="row"><label for="wh-rating">Pressure rating <span class="unit">bar</span></label><input id="wh-rating" type="number" step="0.5" min="1" placeholder="auto"></div>
+        <p class="hint" id="wh-rating-hint"></p>
+      </fieldset>
+
+      <fieldset class="v-wait">
         <legend>Air around the pipe</legend>
         <div class="row full"><select id="air" aria-label="Air body">
           <option value="0.01">Boxed in, 100 × 100 mm void</option>
@@ -222,14 +250,58 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
         <div class="row" id="air-custom-row" hidden><label for="air-area">Air cross-section <span class="unit">m²</span></label><input id="air-area" type="number" step="0.01" min="0.001" value="0.05"></div>
         <div class="row"><label for="ua">Air loss to outside <span class="unit">W/K</span></label><input id="ua" type="number" step="0.5" min="0" value="0"></div>
       </fieldset>
-      <fieldset>
+      <fieldset class="v-wait">
         <legend>Run</legend>
         <div class="row"><label for="dur">Time shown <span class="unit">s</span></label><input id="dur" type="number" step="5" min="5" placeholder="auto"></div>
         <p class="hint">Leave blank to show about four times the front's arrival time.</p>
       </fieldset>
     </form>
 
-    <main>
+
+    <main class="v-hammer">
+      <style>
+        .wh-verdict { border-top: 3px solid var(--ink); padding-top: 10px; margin-bottom: 30px; max-width: 70ch; }
+        .wh-verdict h2 { font-family: var(--head); font-style: var(--head-style); font-weight: var(--head-weight); font-size: 1.7rem; line-height: 1.2; margin: 0 0 8px; }
+        .wh-verdict h2 span { font-style: normal; margin-right: 0.35em; }
+        .wh-verdict[data-band="arrester"], .wh-verdict[data-band="error"] { border-top-color: var(--mark); }
+        .wh-verdict ul, .wh-notes ul { margin: 0 0 10px; padding-left: 1.2em; }
+        .wh-verdict li, .wh-notes li { margin-bottom: 3px; }
+        .wh-verdict p { margin: 0 0 8px; }
+        .wh-wide { grid-template-columns: minmax(0, 1fr) 140px; }
+        .wh-notes { margin-top: 30px; max-width: 70ch; }
+        .wh-notes h3 { font-family: var(--head); font-style: var(--head-style); font-weight: var(--head-weight); font-size: 1.2rem; margin: 18px 0 4px; }
+        .wh-notes summary { cursor: pointer; color: var(--muted); }
+        .wh-plot { position: relative; }
+        .wh-tip { position: absolute; pointer-events: none; background: var(--bg); border: 1px solid var(--rule); padding: 3px 8px; font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        svg.chart .wh-ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+        svg.chart .wh-after { stroke: var(--line1); stroke-width: 1.2; stroke-dasharray: 2 3; fill: none; }
+        #wh-chart:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+      </style>
+      <section class="wh-verdict" id="wh-verdict" aria-live="polite"></section>
+      <figure>
+        <p class="fig-title" id="wh-title">Pressure at the valve</p>
+        <p class="fig-sub" id="wh-sub"></p>
+        <div class="wh-plot" id="wh-plot">
+          <svg class="chart" id="wh-chart" viewBox="0 0 680 360" role="img" tabindex="0" aria-labelledby="wh-title wh-sub"></svg>
+          <div class="wh-tip" id="wh-tip" hidden></div>
+        </div>
+        <figcaption id="wh-cap"></figcaption>
+      </figure>
+      <div class="numbers" id="wh-numbers"></div>
+      <section class="wh-notes">
+        <details><summary>Pressures as a table</summary>
+          <div class="tbl-wrap"><table id="wh-table" style="min-width:0"><thead><tr><th>Time, ms</th><th>Pressure, bar</th></tr></thead><tbody></tbody></table></div>
+        </details>
+        <h3>What this assumes</h3>
+        <ul id="wh-assumptions"></ul>
+        <h3>What it cannot tell you</h3>
+        <p>This is a screening tool, not a design guarantee. It treats one straight run with one valve. It does not follow waves through branches, and a dead end can raise the peak above the figure shown. It warns when the water column could part but does not work out what happens next.</p>
+        <p>Ask for a full surge analysis for long mains, pumped or boosted systems, tall buildings and anything where a failure could hurt someone.</p>
+        <p>Against 36 published tests on 6 m of half-inch pipe, the predicted rise averaged within 20% of the measured one in cold water. In hot copper it read about 60% high. Closing times for taps and float valves are mostly estimates. The method, sources and gaps are in the project’s docs/water-hammer.md.</p>
+      </section>
+    </main>
+
+    <main class="v-wait">
       <figure>
         <p class="fig-title" id="f1-title">Temperature at the tap</p>
         <p class="fig-sub" id="f1-sub"></p>
@@ -248,7 +320,7 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
     </main>
   </div>
 
-  <section class="valid" id="fairheat" aria-labelledby="fh-title">
+  <section class="valid v-wait" id="fairheat" aria-labelledby="fh-title">
     <h2 id="fh-title">Against the FairHeat field trial</h2>
     <p class="lede">Ridge and Jones (FairHeat, 2022) timed how long 46 runs of MLCP pipe, 12 to 25 mm and 5 to 25 m long, took to deliver 45 °C at 4, 6 and 9 l/min. Each test started from about 19 °C after a cold flush, with an HIU and manifold upstream; the paper measured the time H those took to deliver hot water on their own. The model below runs every test with no fitting: the pipe inlet stays at 19 °C until H, then steps to the supply temperature.</p>
     <div class="vgrid">
@@ -280,7 +352,7 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
     <p class="source" id="fh-source"></p>
   </section>
 
-  <article class="prose">
+  <article class="prose v-wait">
     <h2>What the model does</h2>
     <p>When the tap opens, hot water displaces the cold water in the pipe as a plug. The leading hot water gives up heat to the cold wall, so the front that reaches the tap is cooler than the supply and arrives later than the plug-flow time. The model follows that exchange in each short length of pipe: forced convection from the water to the inside of the wall, conduction through the wall in thin layers, and natural convection plus radiation from the outside of the wall to one well-mixed body of air, which warms in turn.</p>
     <p>Copper is thin and conducts so well that it acts as a single heat store; the front is delayed by about the ratio of wall to water heat capacity, the σ above. Plastic conducts about a thousand times worse, so only a thin inner skin warms during a draw. Warm water reaches the tap close to the plug-flow time, but the last few degrees wait on heat soaking into the wall.</p>
@@ -558,6 +630,285 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
 
   return { simulate, PRESETS, MATERIALS, water, air, internalHtc, externalHtc, pipeGeometry, DEFAULT_AIR_AREA };
 });
+
+</script>
+<script>
+// Water hammer screening model: a line-for-line port of waterhammer/model.py.
+// DATA (property tables, presets, valve times) is injected by web/build_waterhammer_page.py
+// from waterhammer/properties.py, so Python, Excel and this page share one data set.
+"use strict";
+(function (root) {
+  const DATA = {"water":{"density":[[0,999.8],[10,999.7],[20,998.2],[30,995.7],[40,992.2],[50,988.0],[60,983.2],[70,977.8],[80,971.8],[90,965.3],[100,958.4]],"sound":[[0,1402.4],[10,1447.3],[20,1482.3],[30,1509.2],[40,1528.9],[50,1542.6],[60,1551.0],[70,1554.7],[80,1554.4],[90,1550.5],[100,1543.4]],"vapour":[[0,611],[10,1228],[20,2339],[30,4247],[40,7384],[50,12352],[60,19946],[70,31201],[80,47414],[90,70182],[100,101418]]},"materials":{"copper":{"name":"copper","poisson":0.34,"roughness":1.5e-06,"modulus":[[0,117000000000.0],[100,115000000000.0]]},"stainless":{"name":"stainless steel","poisson":0.3,"roughness":1.5e-06,"modulus":[[0,195000000000.0],[100,190000000000.0]]},"pex":{"name":"PE-X","poisson":0.46,"roughness":7e-06,"modulus":[[12,2000000000.0],[20,1700000000.0],[40,1100000000.0],[55,800000000.0],[80,450000000.0]]},"pb":{"name":"PB","poisson":0.45,"roughness":7e-06,"modulus":[[12,1500000000.0],[20,1280000000.0],[40,830000000.0],[55,600000000.0],[80,340000000.0]]},"pert":{"name":"PE-RT","poisson":0.46,"roughness":7e-06,"modulus":[[12,2000000000.0],[20,1700000000.0],[40,1100000000.0],[55,800000000.0],[80,450000000.0]]},"cpvc":{"name":"CPVC","poisson":0.4,"roughness":1.5e-06,"modulus":[[12,3700000000.0],[20,3550000000.0],[65,2550000000.0],[82,2200000000.0]]}},"aluminium":{"modulus":[[0,70000000000.0],[100,68000000000.0]]},"presets":{"copper_10x0.6":{"name":"Copper 10 x 0.6","od":10,"wall":0.6,"material":"copper","al":0.0},"copper_12x0.6":{"name":"Copper 12 x 0.6","od":12,"wall":0.6,"material":"copper","al":0.0},"copper_15x0.7":{"name":"Copper 15 x 0.7","od":15,"wall":0.7,"material":"copper","al":0.0},"copper_22x0.9":{"name":"Copper 22 x 0.9","od":22,"wall":0.9,"material":"copper","al":0.0},"stainless_15x0.6":{"name":"Stainless steel 15 x 0.6","od":15,"wall":0.6,"material":"stainless","al":0.0},"cpvc_16x1.5":{"name":"CPVC 16 x 1.5","od":16,"wall":1.5,"material":"cpvc","al":0.0},"pex_10x1.5":{"name":"PE-X 10 x 1.5","od":10,"wall":1.5,"material":"pex","al":0.0},"pex_12x2.0":{"name":"PE-X 12 x 2.0","od":12,"wall":2.0,"material":"pex","al":0.0},"pex_16x2.2":{"name":"PE-X 16 x 2.2","od":16,"wall":2.2,"material":"pex","al":0.0},"pb_10x1.7":{"name":"PB 10 x 1.7","od":10,"wall":1.7,"material":"pb","al":0.0},"pb_15x1.9":{"name":"PB 15 x 1.9","od":15,"wall":1.9,"material":"pb","al":0.0},"mlcp_12x1.6":{"name":"MLCP 12 x 1.6","od":12,"wall":1.6,"material":"pert","al":0.2},"mlcp_16x2.0":{"name":"MLCP 16 x 2.0","od":16,"wall":2.0,"material":"pert","al":0.2}},"valves":{"solenoid":0.01,"single_lever_mixer":0.1,"quarter_turn":0.15,"thermostatic_shower":0.3,"screw_down":1.0}};
+  const G = 9.81, P_ATM = 101325;
+
+  function interp(table, x) {
+    if (x <= table[0][0]) return table[0][1];
+    const n = table.length;
+    if (x >= table[n - 1][0]) return table[n - 1][1];
+    let i = 1;
+    while (table[i][0] < x) i++;
+    const [x0, y0] = table[i - 1], [x1, y1] = table[i];
+    return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+  }
+  const waterDensity = t => interp(DATA.water.density, t);
+  const waterBulkModulus = t => { const c = interp(DATA.water.sound, t); return waterDensity(t) * c * c; };
+  const waterVapourPressure = t => interp(DATA.water.vapour, t);
+  const waterViscosity = t => 2.414e-5 * Math.pow(10, 247.8 / (t + 273.15 - 140.0));
+
+  function makePipe(od, wall, material, al = 0, name = "") {
+    if (!(wall > 0 && 2 * wall < od)) throw new Error("Wall thickness must be positive and less than the outside radius.");
+    if (!(al >= 0 && al < wall)) throw new Error("The aluminium layer must be thinner than the wall.");
+    const mat = DATA.materials[material];
+    if (!mat) throw new Error("Unknown material " + material);
+    const D = (od - 2 * wall) / 1e3;
+    return { od, wall_mm: wall, al, material, mat, name, D, e: wall / 1e3, area: Math.PI * D * D / 4 };
+  }
+  function hoopModulus(p, t) {
+    const base = interp(p.mat.modulus, t);
+    if (p.al === 0) return base;
+    const f = p.al / p.wall_mm;
+    return f * interp(DATA.aluminium.modulus, t) + (1 - f) * base;
+  }
+  function restraintFactor(p, restraint) {
+    const d = p.D, e = p.e, nu = p.mat.poisson;
+    const thick = 2 * (e / d) * (1 + nu);
+    if (restraint === "anchored") return thick + d * (1 - nu * nu) / (d + e);
+    if (restraint === "expansion_joints") return thick + d / (d + e);
+    if (restraint === "upstream_anchor") return thick + d * (1 - nu / 2) / (d + e);
+    throw new Error("Unknown restraint " + restraint);
+  }
+  function waveSpeed(p, t, restraint = "anchored") {
+    const k = waterBulkModulus(t), rho = waterDensity(t), E = hoopModulus(p, t);
+    const psi = restraintFactor(p, restraint);
+    return Math.sqrt((k / rho) / (1 + psi * k * p.D / (E * p.e)));
+  }
+  function frictionFactor(re, relRough) {
+    if (re < 2300) return 64 / Math.max(re, 1e-9);
+    return 0.25 / Math.pow(Math.log10(relRough / 3.7 + 5.74 / Math.pow(re, 0.9)), 2);
+  }
+
+  function simulateMoc(p, length, q0, pStatic, t, tClose, restraint = "anchored", reaches = 20, periodsAfter = 6, keepTrace = false, waveSpeedFactor = 1) {
+    const rho = waterDensity(t), a = waveSpeed(p, t, restraint) * waveSpeedFactor;
+    const area = p.area, d = p.D, v0 = q0 / area;
+    const re = rho * v0 * d / waterViscosity(t);
+    const f = frictionFactor(re, p.mat.roughness / d);
+    const n = Math.max(reaches, 4), dx = length / n, dt = dx / a;
+    const b = a / (G * area), r = f * dx / (2 * G * d * area * area);
+    const hRes = pStatic / (rho * G);
+    const hf = f * length / d * v0 * v0 / (2 * G);
+    const hV0 = hRes - hf;
+    if (hV0 <= 0) throw new Error("Friction uses up all the rest pressure: the pipe cannot deliver this flow.");
+    let h = Array.from({ length: n + 1 }, (_, i) => hRes - hf * i / n);
+    let qq = new Array(n + 1).fill(q0);
+    const tEnd = tClose + periodsAfter * 2 * length / a;
+    const steps = Math.ceil(tEnd / dt);
+    let peak = hV0, minH = hV0;
+    const times = keepTrace ? [0] : null, valveP = keepTrace ? [hV0 * rho * G] : null;
+    for (let k = 1; k <= steps; k++) {
+      const tt = k * dt;
+      const tau = (tt >= tClose || tClose === 0) ? 0 : 1 - tt / tClose;
+      const hn = h.slice(), qn = qq.slice();
+      for (let i = 1; i < n; i++) {
+        const cp = h[i - 1] + b * qq[i - 1] - r * qq[i - 1] * Math.abs(qq[i - 1]);
+        const cm = h[i + 1] - b * qq[i + 1] + r * qq[i + 1] * Math.abs(qq[i + 1]);
+        hn[i] = (cp + cm) / 2;
+        qn[i] = (cp - cm) / (2 * b);
+      }
+      const cm0 = h[1] - b * qq[1] + r * qq[1] * Math.abs(qq[1]);
+      hn[0] = hRes;
+      qn[0] = (hRes - cm0) / b;
+      const cp = h[n - 1] + b * qq[n - 1] - r * qq[n - 1] * Math.abs(qq[n - 1]);
+      const kv = (tau * q0) * (tau * q0) / hV0;
+      qn[n] = (kv === 0 || cp <= 0) ? 0 : (-kv * b + Math.sqrt((kv * b) * (kv * b) + 4 * kv * cp)) / 2;
+      hn[n] = cp - b * qn[n];
+      h = hn; qq = qn;
+      if (h[n] > peak) peak = h[n];
+      for (const x of h) if (x < minH) minH = x;
+      if (keepTrace) { times.push(tt); valveP.push(h[n] * rho * G); }
+    }
+    return { peakGaugePa: peak * rho * G, minGaugePa: minH * rho * G, times, valveP };
+  }
+
+  function arresterVolume(rho, area, length, v, pStaticGauge, dpAllow, n = 1.4) {
+    if (dpAllow <= 0) return Infinity;
+    const ke = 0.5 * rho * area * length * v * v;
+    const p0 = pStaticGauge + P_ATM, ratio = (p0 + dpAllow) / p0;
+    const w = Math.abs(n - 1) < 1e-9 ? p0 * Math.log(ratio) : p0 * (Math.pow(ratio, (n - 1) / n) - 1) / (n - 1);
+    return ke / (w - p0 * (1 - Math.pow(ratio, -1 / n)));  // less the work done by the supply
+  }
+
+  function closureTimeForLimit(inp, q, pStatic, dpAllow, guess) {
+    const surge = tc => simulateMoc(inp.pipe, inp.length, q, pStatic, inp.temperature, tc, inp.restraint).peakGaugePa - pStatic;
+    let lo = guess, hi = guess;
+    while (surge(lo) <= dpAllow && lo > 1e-3) lo /= 2;
+    while (surge(hi) > dpAllow) { hi *= 2; if (hi > 60) return Infinity; }
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) / 2;
+      if (surge(mid) > dpAllow) lo = mid; else hi = mid;
+    }
+    return hi;
+  }
+
+  // inp: {pipe, length (m), flow (l/min), pressure (bar g), temperature (C), closure (s),
+  //       restraint, maxSurge (bar), rating (bar g), advisoryVelocity (m/s), gasIndex}
+  function assess(inp) {
+    const t = inp.temperature, rho = waterDensity(t), a = waveSpeed(inp.pipe, t, inp.restraint);
+    const q = inp.flow / 60000, v = q / inp.pipe.area, L = inp.length;
+    if (!(L > 0) || !(inp.flow > 0) || !(inp.closure >= 0)) throw new Error("Length and flow must be positive and the closure time zero or more.");
+    const tCrit = 2 * L / a, pStatic = inp.pressure * 1e5, dpAllow = inp.maxSurge * 1e5;
+    const dpJk = rho * a * v;
+    const regime = inp.closure <= tCrit ? "rapid" : "slow";
+    const dpCf = regime === "rapid" ? dpJk : 2 * rho * L * v / inp.closure;
+    const sim = simulateMoc(inp.pipe, L, q, pStatic, t, inp.closure, inp.restraint, 20, 6, true);
+    const mocSurge = sim.peakGaugePa - pStatic;
+    const dpDesign = Math.max(dpCf, mocSurge);
+    const peak = pStatic + dpDesign, minGauge = sim.minGaugePa;
+    const pVapGauge = waterVapourPressure(t) - P_ATM;
+    const checks = [
+      { key: "surge", name: "Surge above rest pressure", value: dpDesign / 1e5, limit: inp.maxSurge, unit: "bar", passed: dpDesign <= dpAllow, governs: true },
+      { key: "peak", name: "Peak pressure", value: peak / 1e5, limit: inp.rating, unit: "bar g", passed: peak <= inp.rating * 1e5, governs: true },
+      { key: "min", name: "Lowest pressure", value: minGauge / 1e5, limit: pVapGauge / 1e5, unit: "bar g", passed: minGauge > pVapGauge, governs: true },
+      { key: "vel", name: "Flow velocity", value: v, limit: inp.advisoryVelocity, unit: "m/s", passed: v <= inp.advisoryVelocity, governs: false },
+    ];
+    const required = checks.some(c => c.governs && !c.passed);
+    let tNeed;
+    if (dpJk <= dpAllow) tNeed = 0;
+    else tNeed = Math.max(2 * rho * L * v / dpAllow, closureTimeForLimit(inp, q, pStatic, dpAllow, 2 * rho * L * v / dpAllow));
+    const vAllow = dpAllow / (rho * a), qAllow = vAllow * inp.pipe.area * 60000;
+    const vol = required ? arresterVolume(rho, inp.pipe.area, L, v, pStatic, Math.min(dpAllow, inp.rating * 1e5 - pStatic), inp.gasIndex) : null;
+    return {
+      velocity: v, waveSpeed: a, criticalTime: tCrit, regime, joukowskyBar: dpJk / 1e5, closedFormBar: dpCf / 1e5,
+      mocSurgeBar: mocSurge / 1e5, designSurgeBar: dpDesign / 1e5, peakBar: peak / 1e5, minBar: minGauge / 1e5,
+      vapourGaugeBar: pVapGauge / 1e5, checks, required, minClosureTime: tNeed, maxFlowInstant: qAllow,
+      maxVelocityInstant: vAllow, arresterMl: vol === null ? null : vol * 1e6, trace: { t: sim.times, p: sim.valveP },
+    };
+  }
+
+  const api = { DATA, P_ATM, interp, makePipe, waveSpeed, simulateMoc, arresterVolume, assess, waterDensity, waterVapourPressure };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.WaterHammer = api;
+})(typeof window !== "undefined" ? window : globalThis);
+// Three-band water hammer screening: a port of waterhammer/screening.py (SI units).
+// Needs web/waterhammer.js. Devices, ratings and rule are injected by build_waterhammer_page.py;
+// web/check_screening_js.py compares this with the Python.
+"use strict";
+(function (root) {
+  const W = typeof module !== "undefined" && module.exports ? require("./waterhammer.js") : root.WaterHammer;
+  const S = {"devices":{"solenoid":{"label":"Solenoid valve (washing machine, dishwasher, electric shower)","brisk":0.01,"typical":0.03,"can_be_slowed":false,"basis":"Fitted to NAHB (2009) copper tests, where about 0.01 s reproduces the measured peaks; a valve patent quotes 0.03 to 2 s for full travel.","pumped":false},"electronic_tap":{"label":"Electronic (sensor) tap","brisk":0.01,"typical":0.03,"can_be_slowed":false,"basis":"A solenoid valve inside the tap: treated as one.","pumped":false},"lever_mixer":{"label":"Single-lever mixer tap","brisk":0.02,"typical":0.1,"can_be_slowed":true,"basis":"SBZ/Esslingen tests (2021) of 32 mixers used 0.02 s (slammed) and 0.1 s.","pumped":false},"quarter_turn":{"label":"Quarter-turn tap or ball valve","brisk":0.05,"typical":0.15,"can_be_slowed":true,"basis":"Estimate: no measurement found.","pumped":false},"thermostatic":{"label":"Thermostatic mixer or shower valve","brisk":0.1,"typical":0.3,"can_be_slowed":true,"basis":"Estimate: no measurement found.","pumped":false},"float_valve":{"label":"Float-operated valve","brisk":0.2,"typical":1.0,"can_be_slowed":true,"basis":"Estimate of the last part of the stroke; a bouncing float can be much worse.","pumped":false},"screw_down":{"label":"Screw-down (washer) tap","brisk":0.5,"typical":1.0,"can_be_slowed":true,"basis":"Estimate: no measurement found.","pumped":false},"pump_stop":{"label":"Pump stopping against a check valve","brisk":0.0,"typical":0.0,"can_be_slowed":false,"basis":"Taken as a sudden stop, because the run-down time is not known.","pumped":true},"custom":{"label":"Other: enter the closure time","brisk":0.0,"typical":0.0,"can_be_slowed":true,"basis":"Entered by the user.","pumped":false}},"ratings":{"copper":[[0,1000000.0]],"stainless steel":[[0,1000000.0]],"PE-X":[[20,1200000.0],[65,600000.0],[82,300000.0]],"PB":[[20,1200000.0],[65,600000.0],[82,300000.0]],"PE-RT":[[0,1000000.0]],"CPVC":[[23,2760000.0],[82,690000.0]]},"pdi":[["A",11],["B",32],["C",60],["D",113],["E",154],["F",330]],"rule":{"surgeLimit":200000.0,"minVelocityFraction":0.5,"practicalClosure":1.0,"longRun":50.0,"tallStatic":600000.0,"pdiHighPressure":448159.20499999996,"pdiShortBranch":6.096}};
+  const R = S.rule;
+
+  const pressureRating = (pipe, t) => W.interp(S.ratings[pipe.mat.name], t);
+  const bar = (p) => (p / 1e5).toFixed(1) + " bar";
+
+  function waveSpeedWithGas(pipe, t, pAbs, gas) {
+    if (!(gas >= 0 && gas < 0.1)) throw new Error("The gas fraction must be from 0 to 0.1.");
+    const a0 = W.waveSpeed(pipe, t), rho = W.waterDensity(t);
+    return 1 / Math.sqrt(1 / (a0 * a0) + rho * gas / pAbs);
+  }
+
+  function bisect(ok, good, bad, steps = 14) {
+    for (let i = 0; i < steps; i++) {
+      const mid = (good + bad) / 2;
+      if (ok(mid)) good = mid; else bad = mid;
+    }
+    return good;
+  }
+
+  // c: {pipe (from WaterHammer.makePipe), length m, velocity m/s, staticPressure Pa gauge, temperature C,
+  //     device, customClosureTime s, rating Pa or null, surgeLimit Pa, gasFraction, fixtureUnits}
+  function screen(c0) {
+    const c = Object.assign({ rating: null, surgeLimit: R.surgeLimit, gasFraction: 0, fixtureUnits: 1 }, c0);
+    const device = S.devices[c.device];
+    if (!device) throw new Error("Choose a closing valve.");
+    if (c.device === "custom" && !(c.customClosureTime >= 0 && c.customClosureTime <= 60)) throw new Error("Enter a closure time from 0 to 60,000 ms.");
+    for (const [k, name] of [["length", "length"], ["velocity", "flow"], ["staticPressure", "rest pressure"], ["surgeLimit", "allowed rise"]])
+      if (!(Number.isFinite(c[k]) && c[k] > 0)) throw new Error("The " + name + " must be more than zero.");
+    if (!(c.temperature > 0 && c.temperature < 100)) throw new Error("The temperature must be between 0 and 100 °C.");
+
+    const t = c.temperature, rho = W.waterDensity(t), ps = c.staticPressure, v = c.velocity;
+    const a = waveSpeedWithGas(c.pipe, t, ps + W.P_ATM, c.gasFraction), factor = a / W.waveSpeed(c.pipe, t);
+    const rating = c.rating === null ? pressureRating(c.pipe, t) : c.rating;
+    const vapour = W.waterVapourPressure(t) - W.P_ATM;
+    if (!(rating > ps)) throw new Error("The rest pressure is already at or above the system’s pressure rating.");
+    const allowed = Math.min(c.surgeLimit, rating - ps);
+
+    const simulate = (vel, tc, keep = false) =>
+      W.simulateMoc(c.pipe, c.length, vel * c.pipe.area, ps, t, tc, "anchored", 20, 6, keep, factor);
+    const surgeOf = (vel, tc, moc) => {
+      const closed = tc <= 2 * c.length / a ? rho * a * vel : 2 * rho * c.length * vel / tc;
+      return Math.max(closed, moc.peakGaugePa - ps);
+    };
+    const passes = (vel, tc) => { const m = simulate(vel, tc); return surgeOf(vel, tc, m) <= allowed && m.minGaugePa > vapour; };
+
+    const custom = c.device === "custom";
+    const brisk = custom ? c.customClosureTime : device.brisk, typical = custom ? brisk : device.typical;
+    const moc = simulate(v, brisk, true), surge = surgeOf(v, brisk, moc);
+    const typicalSurge = typical === brisk ? surge : surgeOf(v, typical, simulate(v, typical));
+    const peak = ps + surge, separation = moc.minGaugePa <= vapour;
+
+    let velocityAllowed = v, closureNeeded = brisk, band = "none";
+    if (!(surge <= allowed && !separation)) {
+      velocityAllowed = bisect((x) => passes(x, brisk), 0, v);
+      const slow = R.practicalClosure;
+      closureNeeded = passes(v, slow) ? bisect((x) => passes(v, x), slow, brisk) : Infinity;
+      const modest = velocityAllowed >= R.minVelocityFraction * v;
+      const slower = device.can_be_slowed && closureNeeded <= slow && peak <= rating;
+      band = modest || slower ? "reduce" : "arrester";
+    }
+
+    const ms = (x) => (x * 1e3).toFixed(0) + " ms";
+    const closing = brisk ? "closing in " + ms(brisk) : "stopping the flow at once";
+    let reasons;
+    if (band === "none") {
+      reasons = [`With the valve ${closing}, the pressure rises ${bar(surge)}, within the ${bar(allowed)} allowed.`,
+        `The peak of ${bar(peak)} is below the system's ${bar(rating)} rating.`];
+    } else {
+      reasons = [`With the valve ${closing}, the pressure rises ${bar(surge)}; ${bar(allowed)} is allowed.`];
+      if (peak > rating) reasons.push(`The peak of ${bar(peak)} is above the system's ${bar(rating)} rating.`);
+      if (separation) reasons.push("The low-pressure wave that follows would reach the water's vapour pressure, so the water column could part and slam back together.");
+      if (typical > brisk) reasons.push(`At a more typical ${ms(typical)} the rise would be ${bar(typicalSurge)}.`);
+      const cut = `${v.toFixed(2)} to ${velocityAllowed.toFixed(2)} m/s`;
+      if (velocityAllowed >= R.minVelocityFraction * v) reasons.push(`Cutting the velocity from ${cut}, with a larger pipe or a flow limiter, brings it within the limit.`);
+      else if (band === "arrester") reasons.push(`The velocity would have to fall from ${cut}, which is too large a cut to rely on.`);
+      if (band === "reduce" && device.can_be_slowed && peak <= rating && Number.isFinite(closureNeeded))
+        reasons.push(`A fitting that takes at least ${ms(closureNeeded)} to close also brings it within the limit.`);
+      if (band === "arrester" && !device.can_be_slowed) reasons.push("The valve closes itself, so gentler use cannot be relied on.");
+      else if (band === "arrester" && peak > rating) reasons.push("Gentle use cannot be relied on when a brisk closure would exceed the rating.");
+    }
+
+    const gasText = c.gasFraction ? `${+(c.gasFraction * 100).toPrecision(2)}% free gas.` : "no free gas, which gives the highest wave speed.";
+    const assumptions = [
+      `The valve's opening shrinks steadily to nothing in ${ms(brisk)}. ${device.basis}`,
+      "One straight pipe of one size, held along its length, from a point of steady pressure to the valve.",
+      `Water at ${t.toFixed(0)} °C with ${gasText}`,
+      `A rise of ${bar(c.surgeLimit)} above rest pressure is acceptable, and the peak must stay below ${bar(rating)}.`,
+      "Friction is steady, the pipe wall is elastic, and branches, hoses and other valves are left out.",
+    ];
+    const specialist = [];
+    if (device.pumped) specialist.push("A pump stopping needs a surge analysis with the pump's run-down and check valve.");
+    if (c.length > R.longRun) specialist.push(`The run is long: over ${R.longRun.toFixed(0)} m.`);
+    if (ps > R.tallStatic) specialist.push(`The static pressure is over ${bar(R.tallStatic)}, which suggests a tall building or a boosted supply.`);
+
+    let arrester = null;
+    if (band === "arrester") {
+      let i = S.pdi.findIndex(([, top]) => c.fixtureUnits <= top);
+      let notes = i >= 0 ? [`PDI class for a branch of up to ${S.pdi[i][1]} fixture units`] : [];
+      if (i >= 0 && ps > R.pdiHighPressure) { i++; notes.push("one size up because the supply is above 4.5 bar"); }
+      if (i >= 0 && c.length > R.pdiShortBranch) { i++; notes.push("one size up because the run is longer than 6 m; check the long-run table in PDI-WH 201"); }
+      const size = i >= 0 && i < S.pdi.length ? S.pdi[i][0] : "";
+      if (!size) notes = ["Beyond the PDI size classes used here: ask the maker to size it"];
+      arrester = { sizeClass: size, gasVolume: W.arresterVolume(rho, c.pipe.area, c.length, v, ps, allowed),
+        position: "On the run at the closing valve, as close to it as possible, where it can be reached and replaced",
+        note: notes.join("; ") + "." };
+    }
+    return { band, headline: { none: "No device needed", reduce: "Reduce the velocity or use a slower-closing fitting", arrester: "Fit a water hammer arrester" }[band],
+      reasons, assumptions, specialist, waveSpeed: a, period: 2 * c.length / a, closureTime: brisk, suddenSurge: rho * a * v,
+      surge, typicalSurge, peakPressure: peak, minimumPressure: moc.minGaugePa, rating, allowed, vapour, columnSeparation: separation,
+      velocityAllowed, closureTimeNeeded: closureNeeded, arrester, trace: { t: moc.times, p: moc.valveP } };
+  }
+
+  const api = { screen, pressureRating, waveSpeedWithGas, DEVICES: S.devices, RULE: R };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.HammerScreening = api;
+})(typeof window !== "undefined" ? window : globalThis);
 
 </script>
 <script>
@@ -1013,7 +1364,9 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
   let fhTimer = null;
   for (const id of ["fh-tsup", "fh-air"]) $(id).addEventListener("input", () => { clearTimeout(fhTimer); fhTimer = setTimeout(runFairheat, 200); });
 
-  function redraw() { drawMain(); drawNumbers(); drawSweep(); drawFairheat(); }
+  function redraw() { drawMain(); drawNumbers(); drawSweep(); drawFairheat(); window.dispatchEvent(new Event("deadleg:redraw")); }
+  // shared with the water hammer view (web/hammer_view.js)
+  window.DeadlegPage = { readInputs, geometry, isEcon, el, niceTicks, fmt, redraw };
   let lastW = 0;
   window.addEventListener("resize", () => {
     const w = $("chart1").getBoundingClientRect().width;
@@ -1060,6 +1413,210 @@ svg.chart .diag { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; 
   run();
   runFairheat();
 })();
+</script>
+<script>
+// The water hammer view of the dead leg page. It shares the pipe, length, flow and hot supply
+// temperature with the dead leg view; the sums are in waterhammer.js and waterhammer_screening.js.
+(function () {
+  "use strict";
+  const P = window.DeadlegPage, W = window.WaterHammer, H = window.HammerScreening, D = window.Deadleg;
+  const $ = (id) => document.getElementById(id);
+  const page = document.querySelector(".page");
+  const { el, fmt, niceTicks } = P;
+  const WALLS = { copper: "Copper", stainless: "Stainless steel", pex: "PE-X", pb: "Polybutylene", cpvc: "CPVC", mlcp: "Multilayer" };
+  const ALUMINIUM_MM = 0.2; // assumed, as in the waterhammer presets
+  const ICON = { none: "✓", reduce: "!", arrester: "✕", error: "?" };
+
+  for (const [k, d] of Object.entries(H.DEVICES)) $("wh-device").add(new Option(d.label, k));
+  for (const [k, name] of Object.entries(WALLS)) $("wh-wall").add(new Option(name, k));
+
+  function readCase() {
+    const s = P.readInputs();
+    const pipe = typeof s.pipe === "string" ? D.PRESETS[s.pipe] : s.pipe;
+    const wall = $("wh-wall").value || pipe.material;
+    const mm = (m) => +(m * 1000).toFixed(6);
+    const p = W.makePipe(mm(pipe.od), mm(pipe.wall), wall === "mlcp" ? "pert" : wall, wall === "mlcp" ? Math.min(ALUMINIUM_MM, mm(pipe.wall) / 2) : 0);
+    const custom = $("wh-device").value === "custom", rating = parseFloat($("wh-rating").value);
+    $("wh-tc-row").hidden = !custom;
+    const size = `${WALLS[wall]} ${mm(pipe.od)} × ${mm(pipe.wall)} mm`;
+    return { size, flow: s.flow, pipe: p, length: s.length, velocity: s.flow / 60000 / p.area,
+      staticPressure: parseFloat($("wh-ps").value) * 1e5, temperature: $("wh-water").value === "cold" ? 10 : s.Tin,
+      device: $("wh-device").value, customClosureTime: custom ? parseFloat($("wh-tc").value) / 1000 : null,
+      rating: Number.isFinite(rating) ? rating * 1e5 : null };
+  }
+
+  function list(box, items) {
+    const ul = document.createElement("ul");
+    for (const t of items) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }
+    box.appendChild(ul);
+  }
+  function para(box, text, strong) {
+    const p = document.createElement("p");
+    if (strong) { const b = document.createElement("strong"); b.textContent = strong + " "; p.appendChild(b); }
+    p.append(text); box.appendChild(p);
+  }
+  function verdict(band, headline) {
+    const box = $("wh-verdict");
+    box.textContent = ""; box.dataset.band = band;
+    const h = document.createElement("h2"), i = document.createElement("span");
+    i.textContent = ICON[band]; i.setAttribute("aria-hidden", "true");
+    h.append(i, headline); box.appendChild(h);
+    return box;
+  }
+
+  let last = null;
+  function run() {
+    if (page.dataset.view !== "hammer") return;
+    let c, r;
+    try { c = readCase(); r = H.screen(c); } catch (e) {
+      last = null;
+      para(verdict("error", "Check the inputs"), e.message);
+      for (const id of ["wh-chart", "wh-numbers", "wh-sub", "wh-cap", "wh-assumptions", "wh-rating-hint"]) $(id).textContent = "";
+      $("wh-table").tBodies[0].textContent = ""; $("wh-tip").hidden = true;
+      return;
+    }
+    last = { c, r };
+    const box = verdict(r.band, r.headline);
+    list(box, r.reasons);
+    if (r.arrester) {
+      const a = r.arrester;
+      para(box, `${a.sizeClass ? `PDI size ${a.sizeClass} or larger` : "Ask the maker for a size"}, holding at least ${fmt(a.gasVolume * 1e6, 0)} ml of gas at the rest pressure. ${a.note}`, "Size:");
+      para(box, a.position + ".", "Position:");
+    }
+    if (r.specialist.length) para(box, r.specialist.join(" "), "Get a surge analysis:");
+    $("wh-assumptions").textContent = "";
+    for (const t of r.assumptions) { const li = document.createElement("li"); li.textContent = t; $("wh-assumptions").appendChild(li); }
+    $("wh-rating-hint").textContent = c.rating === null
+      ? `Auto takes ${fmt(r.rating / 1e5)} bar for this pipe at ${fmt(c.temperature, 0)} °C. Use the maker’s figure for the weakest part if you have it.` : "Your figure, for the weakest part of the system.";
+    const box2 = $("wh-numbers"); box2.textContent = "";
+    for (const [k, v, u, key] of [
+      ["Rise above rest pressure", fmt(r.surge / 1e5), "bar", true], ["Peak pressure", fmt(r.peakPressure / 1e5), "bar"],
+      ["Rise if stopped at once", fmt(r.suddenSurge / 1e5), "bar"], ["Water velocity", fmt(c.velocity, 2), "m/s"],
+      ["Wave speed", fmt(r.waveSpeed, 0), "m/s"], ["Pipe period, 2L/a", fmt(r.period * 1000), "ms"]]) {
+      const d = document.createElement("div"); d.className = "num" + (key ? " key" : "");
+      const a = document.createElement("span"); a.className = "k"; a.textContent = k;
+      const b = document.createElement("span"); b.className = "v"; b.textContent = v;
+      const s = document.createElement("small"); s.textContent = u; b.appendChild(s);
+      d.append(a, b); box2.appendChild(d);
+    }
+    draw();
+  }
+
+  let plot = null;
+  function draw() {
+    if (!last) return;
+    const { c, r } = last, econ = P.isEcon(), svg = $("wh-chart");
+    svg.textContent = ""; $("wh-tip").hidden = true;
+    const W0 = Math.round(Math.max(320, Math.min(680, svg.getBoundingClientRect().width || 680))), H0 = W0 < 520 ? 310 : 360;
+    svg.setAttribute("viewBox", `0 0 ${W0} ${H0}`);
+    // from just before the valve moves to a few wave cycles after it shuts
+    const end = (r.closureTime + 5 * r.period) * 1000, lead = end * 0.04;
+    const xs = [-lead], ys = [r.trace.p[0] / 1e5];
+    let parted = -1;
+    for (let i = 0; i < r.trace.t.length && r.trace.t[i] * 1000 <= end; i++) {
+      if (parted < 0 && r.trace.p[i] <= r.vapour) parted = xs.length;
+      xs.push(r.trace.t[i] * 1000); ys.push(r.trace.p[i] / 1e5);
+    }
+    const vap = r.vapour / 1e5, rest = c.staticPressure / 1e5, limit = rest + H.RULE.surgeLimit / 1e5, rating = r.rating / 1e5;
+    const yTicks = niceTicks(Math.floor(Math.min(0, vap < 0 && Math.min(...ys) < 0 ? -1 : 0)), Math.max(rating, limit, ...ys) * 1.04, 6);
+    const lo = Math.min(yTicks[0], Math.min(...ys) < 0 ? -1.2 : 0), hi = yTicks[yTicks.length - 1];
+    const m = econ ? { l: 8, r: 40, t: 34, b: 44 } : { l: 48, r: 14, t: 26, b: 46 };
+    const X = (v) => m.l + (v + lead) / (end + lead) * (W0 - m.l - m.r), Y = (v) => H0 - m.b - (v - lo) / (hi - lo) * (H0 - m.t - m.b);
+    const g = el(svg, "g", {}), right = W0 - m.r;
+    const xTicks = niceTicks(0, end, W0 < 520 ? 4 : 6, false);
+    for (const v of yTicks) {
+      if (econ) { el(g, "line", { x1: m.l, x2: W0, y1: Y(v), y2: Y(v), class: v === 0 ? "base" : "grid" }); el(g, "text", { x: W0 - 2, y: Y(v) - 4, "text-anchor": "end" }, String(v)); }
+      else { el(g, "line", { x1: m.l - 12, x2: m.l - 8, y1: Y(v), y2: Y(v), class: "axis" }); el(g, "text", { x: m.l - 16, y: Y(v) + 4, "text-anchor": "end" }, String(v)); }
+    }
+    if (!econ) { el(g, "line", { x1: m.l - 8, x2: m.l - 8, y1: Y(yTicks[0]), y2: Y(hi), class: "axis" }); el(g, "line", { x1: X(0), x2: X(end), y1: H0 - m.b + 8, y2: H0 - m.b + 8, class: "axis" }); }
+    el(g, "text", { x: econ ? m.l : 4, y: 12 }, "bar above atmospheric");
+    for (const v of xTicks) {
+      const y = econ ? H0 - m.b : H0 - m.b + 8;
+      el(g, "line", { x1: X(v), x2: X(v), y1: y, y2: y + 4, class: "axis" });
+      el(g, "text", { x: X(v), y: y + 19, "text-anchor": "middle" }, String(v));
+    }
+    el(g, "text", { x: right, y: H0 - 3, "text-anchor": "end" }, "milliseconds after the valve starts to close");
+    // reference lines, each named with its number at the right-hand end
+    const refs = [[rating, "Pressure rating"], [limit, "Allowed: rest plus 2 bar"], [rest, "At rest"]];
+    for (const [v] of refs) el(g, "line", { x1: m.l, x2: right, y1: Y(v), y2: Y(v), class: "wh-ref" });
+    const path = (from, to) => { let d = ""; for (let i = from; i < to; i++) d += (d ? "L" : "M") + X(xs[i]).toFixed(1) + " " + Y(Math.max(ys[i], vap)).toFixed(1); return d; };
+    const cut = parted < 0 ? xs.length : parted + 1;
+    el(g, "path", { d: path(0, cut), class: "s1" });
+    if (cut < xs.length) el(g, "path", { d: path(cut - 1, xs.length), class: "wh-after" });
+    const halo = "paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round";
+    for (const [v, name] of refs) {
+      const y = name === "At rest" ? Y(v) + 15 : Y(v) - 5;
+      el(g, "text", { x: right - 2, y, "text-anchor": "end", class: "lbl", style: halo }, `${name}, ${fmt(v)}`);
+    }
+    let k = 0; for (let i = 1; i < cut; i++) if (ys[i] > ys[k] + 1e-6) k = i;
+    el(g, "circle", { cx: X(xs[k]), cy: Y(ys[k]), r: 4, class: "dot" });
+    const late = X(xs[k]) > W0 * 0.6;
+    el(g, "text", { x: X(xs[k]) + (late ? -9 : 9), y: Y(ys[k]) - 5, "text-anchor": late ? "end" : "start", class: "lbl", style: halo }, `Peak ${fmt(ys[k])}`);
+    const cross = el(g, "line", { y1: m.t, y2: H0 - m.b, class: "cur", visibility: "hidden" });
+    plot = { xs, ys, X, Y, W0, cross, m, end, lead, vap, i: k, cut };
+    $("wh-sub").textContent = `${c.size}, ${fmt(c.length)} m, ${fmt(c.flow)} l/min; ${H.DEVICES[c.device].label.replace(/ \(.*/, "").toLowerCase()} closing in ${fmt(r.closureTime * 1000, 0)} ms on water at ${fmt(c.temperature, 0)} °C`;
+    $("wh-cap").textContent = cut < xs.length
+      ? "Simulated. The line is dotted once the pressure reaches the vapour pressure of water: after that the column may part, which this model does not follow, so ignore the later peaks."
+      : "Simulated by the method of characteristics. The pulse runs up the pipe, reflects where the pressure is steady and returns after 2L/a.";
+    if (r.peakPressure / 1e5 - ys[k] > 0.05) $("wh-cap").textContent += ` The verdict uses the higher closed-form estimate, a peak of ${fmt(r.peakPressure / 1e5)} bar.`;
+    const tb = $("wh-table").tBodies[0]; tb.textContent = "";
+    const rows = 20;
+    for (let j = 0; j <= rows; j++) {
+      const i = Math.min(xs.length - 1, 1 + Math.round(j / rows * (xs.length - 2)));
+      const tr = tb.insertRow(); tr.insertCell().textContent = fmt(xs[i]); tr.insertCell().textContent = tipText(i);
+    }
+  }
+  const tipText = (i) => (last && plot0(i) <= last.r.vapour / 1e5 ? "at vapour pressure" : fmt(plot0(i), 2));
+  const plot0 = (i) => plot.ys[i];
+
+  function showAt(i) {
+    if (!plot) return;
+    plot.i = Math.max(0, Math.min(plot.xs.length - 1, i));
+    const x = plot.X(plot.xs[plot.i]);
+    plot.cross.setAttribute("x1", x); plot.cross.setAttribute("x2", x); plot.cross.setAttribute("visibility", "visible");
+    const tip = $("wh-tip"), t = tipText(plot.i), scale = $("wh-chart").getBoundingClientRect().width / plot.W0;
+    tip.textContent = ""; const b = document.createElement("strong"); b.textContent = t.startsWith("at") ? t : t + " bar";
+    tip.append(b, ` at ${fmt(Math.max(0, plot.xs[plot.i]))} ms`); tip.hidden = false;
+    const w = tip.offsetWidth; let left = x * scale + 10;
+    if (left + w > plot.W0 * scale) left = x * scale - w - 10;
+    tip.style.left = Math.max(0, left) + "px"; tip.style.top = "22px";
+  }
+  function hide() { if (plot) plot.cross.setAttribute("visibility", "hidden"); $("wh-tip").hidden = true; }
+  const svg = $("wh-chart");
+  svg.addEventListener("pointermove", (e) => {
+    if (!plot || !last) return;
+    const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * plot.W0;
+    let lo = 0, hi = plot.xs.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (plot.X(plot.xs[mid]) < px) lo = mid; else hi = mid; }
+    showAt(px - plot.X(plot.xs[lo]) < plot.X(plot.xs[hi]) - px ? lo : hi);
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("focus", () => plot && last && showAt(plot.i));
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step || !plot || !last) return;
+    e.preventDefault(); showAt(plot.i + step * Math.max(1, Math.round(plot.xs.length / 100)));
+  });
+
+  function setView(v) {
+    page.dataset.view = v;
+    for (const b of document.querySelectorAll("[data-set-view]")) b.setAttribute("aria-pressed", String(b.dataset.setView === v));
+    P.redraw(); run();
+  }
+  for (const b of document.querySelectorAll("[data-set-view]")) b.addEventListener("click", () => {
+    setView(b.dataset.setView);
+    try { history.replaceState(null, "", b.dataset.setView === "hammer" ? "#water-hammer" : location.pathname + location.search); } catch (e) { /* sandboxed frame */ }
+  });
+  let timer = null;
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 140); };
+  $("inputs").addEventListener("input", schedule);
+  $("inputs").addEventListener("change", schedule);
+  window.addEventListener("deadleg:redraw", () => { if (page.dataset.view === "hammer") draw(); });
+  window.addEventListener("resize", () => { if (page.dataset.view === "hammer") draw(); });
+  setView(location.hash === "#water-hammer" ? "hammer" : "wait");
+})();
+
 </script>
 </body>
 </html>

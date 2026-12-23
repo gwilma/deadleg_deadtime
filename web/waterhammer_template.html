@@ -156,7 +156,7 @@ svg text { font-family: var(--font-ui); font-size: 12px; fill: var(--muted); }
           <label for="advisoryVelocity">Advisory velocity <span class="u">m/s</span><input id="advisoryVelocity" type="number" step="0.1" min="0.1" value="1.5"></label>
           <label for="gasIndex">Arrester gas index<input id="gasIndex" type="number" step="0.1" min="1" max="1.67" value="1.4"></label>
         </div>
-        <p class="hint">2&nbsp;bar is the rise allowed by EN&nbsp;806-2 and DIN&nbsp;1988-200 (VDI&nbsp;6006). Use the lowest rating of the pipe and fittings at the water temperature.</p>
+        <p class="hint">2&nbsp;bar is the rise allowed by German practice, DIN&nbsp;1988-200 (VDI&nbsp;6006). Use the lowest rating of the pipe and fittings at the water temperature.</p>
       </details>
     </form>
 
@@ -192,8 +192,8 @@ svg text { font-family: var(--font-ui); font-size: 12px; fill: var(--muted); }
       </section>
 
       <div class="method">
-        <p><b>Method.</b> Wave speed from the Korteweg formula for a thick-walled pipe. The surge is the larger of the closed-form estimate (Joukowsky &rho;av if the valve closes within the critical time 2L/a, otherwise Michaud 2&rho;Lv/t) and a method-of-characteristics simulation of the pipe with steady friction and an orifice valve whose opening closes at a steady rate. Water properties from IAPWS-95; plastic moduli are indicative short-term values.</p>
-        <p><b>Sources.</b> 2&nbsp;bar surge limit: EN&nbsp;806-2 and DIN&nbsp;1988-200 as quoted in VDI&nbsp;6006:2017 &sect;4.3. Peak pressure: Water Supply (Water Fittings) Regulations 1999, Schedule&nbsp;2. Advisory velocity: Uniform Plumbing Code 610.12. Valve closure times are engineering estimates; measure the valve if a result is marginal. This page runs the same model as the Python package and Excel workbook in the gwilma/deadleg_deadtime repository, where the physics note derives every equation.</p>
+        <p><b>Method.</b> Wave speed from the Korteweg formula for a thick-walled pipe. The surge is the larger of the closed-form estimate (Joukowsky &rho;av if the valve closes within the critical time 2L/a, otherwise Michaud 2&rho;Lv/t) and a method-of-characteristics simulation of the pipe with steady friction and an orifice valve whose opening closes at a steady rate. Water properties from IAPWS-95; plastic moduli are dynamic values, PE-X fitted to surge tests.</p>
+        <p><b>Sources.</b> 2&nbsp;bar surge limit: DIN&nbsp;1988-200, quoted in VDI&nbsp;6006:2017 &sect;4.3; EN&nbsp;806-2 itself sets no such figure. Peak pressure: Water Supply (Water Fittings) Regulations 1999, Schedule&nbsp;2. Advisory velocity: Uniform Plumbing Code 610.12. Valve closure times are engineering estimates; measure the valve if a result is marginal. This page runs the same model as the Python package and Excel workbook in the gwilma/deadleg_deadtime repository, where the physics note derives every equation.</p>
       </div>
     </div>
   </div>
@@ -215,7 +215,7 @@ svg text { font-family: var(--font-ui); font-size: 12px; fill: var(--muted); }
     screw_down: "Screw-down (washer) tap",
     custom: "Other: enter the closure time",
   };
-  const MAT_LABELS = { copper: "Copper", stainless: "Stainless steel", pex: "PE-X", pb: "Polybutylene (PB)", pert: "PE-RT" };
+  const MAT_LABELS = { copper: "Copper", stainless: "Stainless steel", pex: "PE-X", pb: "Polybutylene (PB)", pert: "PE-RT", cpvc: "CPVC" };
 
   for (const [k, p] of Object.entries(D.presets)) $("preset").add(new Option(p.name, k));
   $("preset").add(new Option("Other: enter the dimensions", "custom"));
