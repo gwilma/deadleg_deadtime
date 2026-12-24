@@ -21,7 +21,7 @@
 
 \title{Water hammer in domestic hot water pipes}
 \author{The physics of pressure surges, and how the waterhammer model decides whether a pipe needs protection}
-\date{4 October 2026}
+\date{24 December 2026}
 
 \begin{document}
 \maketitle
@@ -35,8 +35,11 @@ This note sets out the physics the waterhammer model uses to decide whether a
 domestic hot water branch needs protection against it: how fast the wave
 travels, how large the surge is for fast and slow valves, how the model
 simulates the transient, when the water column can break apart, and how large a
-gas-cushion arrester has to be. It ends with the acceptance limits, a worked
-example and screening results. The Python package and the Excel workbook
+gas-cushion arrester has to be. It then compares the model with published
+measurements, explains why one set of tests on hot copper fell well below the
+theory, and ends with the acceptance limits, a worked example and screening
+results. This edition corrects the one of 4~October 2026; the changes are listed
+at the end. The Python package and the Excel workbook
 implement exactly these equations, and agree with each other to machine
 precision.
 \end{abstract}
@@ -83,7 +86,7 @@ valve. It arrives at time
   \label{eq:tc}
 \end{equation}
 where $T_c$ (s) is the \emph{critical time}.\sidenote{A 10\,m copper run has
-$T_c\approx15$\,ms; the same run in PE-X has $T_c\approx70$\,ms.} Because the
+$T_c\approx15$\,ms; the same run in PE-X has $T_c\approx55$\,ms.} Because the
 water is now moving away from the closed valve, the pressure there falls below
 $p_s$, and a low-pressure wave goes back upstream. With no friction the cycle
 would repeat for ever, the pressure at the valve swinging above and below $p_s$
@@ -187,9 +190,10 @@ functions of temperature.\sidecite{iapws95} $K$ is largest near 50\degC{}, so
 hot water gives a slightly \emph{higher} surge than cold water in a copper
 pipe. For plastics, $E$ has to be the short-term (dynamic) modulus, because a
 surge loads the wall for milliseconds, not years. It falls steeply with
-temperature: for PE-X the model uses 0.70\,GPa at 20\degC{} and 0.42\,GPa at
-60\degC{}. These are indicative values, and a manufacturer's figure should
-replace them where one exists.
+temperature: for PE-X the model uses 1.7\,GPa at 20\degC{} and 0.8\,GPa at
+55\degC{}, fitted to the surge tests described below. Data sheets give much lower
+figures, about 0.5\,GPa at 20\degC{},\sidecite{ppi} because they come from slow
+tensile tests. Using those would under-predict the surge by about half.
 
 \section{Slower closure}
 
@@ -302,10 +306,10 @@ and the rigid-column result of Equation~\ref{eq:rigid} for slow closures
 Figure~\ref{fig:closure} shows the outcome. Below $t_v\approx T_c$ every closure
 gives the full Joukowsky surge. Above it the surge falls roughly as $1/t_v$. The
 simulated curve can lie above or below Michaud's line, depending on how hard the
-orifice throttles the flow compared with the rest pressure.\sidenote{Allievi's
+orifice throttles the flow compared with the rest pressure.\sidenote[][-6\baselineskip]{Allievi's
 constant, $a\,v/(2gH_{v0})$ (dimensionless), measures this: the ratio of the
 Joukowsky head rise to twice the head at the valve. In the two examples it is
-about 4 for copper and 1 for PE-X.} The model therefore takes the
+about 4 for copper and 1.5 for PE-X.} The model therefore takes the
 \emph{larger} of the formula and the simulation as the design surge, written
 $\Delta p_d$ (Pa).
 
@@ -340,18 +344,117 @@ that pressure, and suppose the gas is compressed polytropically, so that
 $p V^n$ stays constant with index $n$ (dimensionless; $n=1$ for slow,
 isothermal compression and $n=1.4$ for fast, adiabatic compression of air or
 nitrogen). The work done on the gas in compressing it from $p_0$ to
-$p_0+\Delta p_a$ then equals the kinetic energy:
+$p_0+\Delta p_a$ has two sources: the kinetic energy of the column, and the
+supply, which is still at $p_0$ and goes on pushing the column while the gas
+shrinks. Writing $r=(p_0+\Delta p_a)/p_0$ (dimensionless) for the pressure ratio
+and moving the supply's work to the right,
 \begin{equation}
-  \tfrac12 \rho A L v^2 = \frac{p_0 V_0}{n-1}\left[\left(\frac{p_0+\Delta p_a}{p_0}\right)^{(n-1)/n} - 1\right],
+  \tfrac12 \rho A L v^2 = p_0 V_0\left[\frac{r^{(n-1)/n} - 1}{n-1}
+  - \left(1-r^{-1/n}\right)\right],
   \label{eq:arrester}
 \end{equation}
-which tends to $p_0V_0\ln\!\left[(p_0+\Delta p_a)/p_0\right]$ as $n\to1$.
-Solving for $V_0$ gives the precharge volume. The model takes $n=1.4$, which
+which tends to $p_0V_0\left[\ln r-(1-1/r)\right]$ as $n\to1$. The second term is
+nearly as large as the first. Leaving it out, as the first edition did, makes the
+vessel about five times too small.\sidenote{A step-by-step integration of the
+column against the gas confirms this. In the worked example 5\,ml would let the
+pressure rise 6.7\,bar; 29\,ml holds it to 2\,bar.}
+Solving for $V_0$ gives the gas volume. The model takes $n=1.4$, which
 needs more gas than $n=1$, and sets $p_0$ to the rest pressure plus
 atmospheric pressure. It ignores the energy taken up by the stretching pipe and
 the compressed water, which makes the estimate conservative. The result shows
 the scale needed; the product itself should be chosen from the manufacturer's
 data, or by PDI-WH~201 in US practice.\sidecite{pdiwh201}
+
+\section{Comparison with tests}
+\label{sec:tests}
+
+The NAHB Research Center stopped the flow in 6.1\,m of half-inch pipe with a fast
+solenoid valve, at 4.1\,bar rest pressure, in copper, CPVC and two makes of
+PE-X.\sidecite{nahb} Table~\ref{tab:tests} compares the model's rise in pressure with the
+measured one, averaged over five flows from 7.6 to 22.7\lpm{}.
+
+\begin{table}
+  \footnotesize
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Pipe & 12\degC{} & 54\degC{} \\
+    \midrule
+    Copper & 1.13 & \textcolor{accent}{1.65} \\
+    CPVC & 0.90 & 0.94 \\
+    PE-X, first make & 0.93 & 1.14 \\
+    PE-X, second make & 1.06 & 1.10 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Predicted rise divided by measured rise, mean of five flows. Above 1
+  the model reads high, the safe side. The valve's 10\,ms closure and the PE-X
+  modulus were fitted to these tests, so the averages are not independent
+  evidence. Single results fall as low as 0.83.}
+  \label{tab:tests}
+\end{table}
+
+\section{Why hot copper fell short}
+\label{sec:hotcopper}
+
+One figure in Table~\ref{tab:tests} stands out. Theory says hot water should surge
+slightly \emph{more} than cold in copper, yet the hot tests gave a third to a half
+less. The report prints its pressure traces as line drawings, from which the
+curves can be recovered to about 0.1\,bar. They point to gas trapped in the test
+rig, not to any property of hot copper.
+
+\paragraph{No momentum is missing.} Stopping the column and throwing it back
+takes an impulse of $2\rho L v$ per unit of bore area, whatever the shape of the
+pulse. In all eight hot traces, on all four pipes, the first pulse carries 1.9 to
+2.4 times $\rho L v$. The column was stopped in full. In copper, though, the pulse
+lasts 17\,ms at half height where solid water would give $2L/a=9$\,ms. The same
+impulse spread over twice the time means a lower peak.
+
+\paragraph{The pipe rings too slowly.} Solid water in this pipe would ring every
+$4L/a=18$\,ms. The hot copper trace rings every 101\,ms, with sharp peaks and broad
+troughs. That is how a mass bounces on a gas spring, which stiffens as it is
+squeezed. For a small swing the period of the column on a pocket of volume $V$
+(m$^3$) is
+\begin{equation}
+  T = 2\pi\sqrt{\frac{\rho L V}{n\,p_0 A}} ,
+  \label{eq:ring}
+\end{equation}
+so a few millilitres are enough.
+
+\paragraph{The same gas appears on every pipe.} Adding a gas pocket to the valve
+end of the simulation, and choosing its volume from the ringing period alone, gives
+2.9\,ml for copper at 9.5\lpm{}, and 2.8 to 3.5\,ml for the three plastic pipes. At
+22.7\lpm{} it gives 1.9 to 3.4\,ml. A similar volume on four different pipes
+suggests a feature of the rig. Its pressure sensor sits on an upright tee at the
+valve, where gas would collect.
+
+\begin{figure*}
+  \includegraphics[width=\linewidth]{hot_copper.pdf}
+  \caption{Pressure at the valve in hot copper at 9.5\lpm{}, measured and modelled.
+  Left, with no gas. Right, with 3\,ml of gas at the valve, a volume taken from the
+  ringing period and not from the height of the peak.}
+  \label{fig:hotcopper}
+\end{figure*}
+
+\paragraph{It explains most of the gap, not all.} As a test, the closing time at
+each flow was set from the \emph{cold} copper results, 11 to 15\,ms, and 3\,ml of gas
+added. The hot copper ratio then falls from 1.65 to a mean of 1.06, and to between
+0.83 and 1.12 at the four lower flows. At the highest flow it stays at
+1.54. That part is unexplained. The same gas changes the PE-X results by 2\% at most,
+because their pulses already last far longer than the time the gas takes to fill.
+That is why only copper stood out.
+
+\paragraph{What else was tried.} A valve that closes more slowly cannot make the
+pipe ring every 101\,ms. Fine bubbles spread evenly along the pipe, 2\,ml in all,
+fit the peaks slightly better than a pocket, but would ring about every 50\,ms. A
+mixture of the two is possible, and these tests cannot say exactly where the gas was or how it got
+there. The hot water was pumped round through an open tank, which could have
+carried air in.
+
+\paragraph{What it means for design.} The model stays as it is. Hot copper with no
+trapped gas should give the full surge, and a pocket that happened to be in a test
+rig cannot be relied on in a building. Water absorbs trapped gas over time, and a
+pocket of the wrong size can raise the peak: in this rig at the highest flow, 2\,ml
+is predicted to give more than none. The hot copper tests are therefore not
+evidence that hot pipes are safer.
 
 \section{Acceptance limits}
 \label{sec:limits}
@@ -362,19 +465,21 @@ data, or by PDI-WH~201 in US practice.\sidecite{pdiwh201}
     \toprule
     Check & Default & Source \\
     \midrule
-    Surge above rest pressure, $\Delta p_d$ & at most 2\,bar & Technical rules for drinking water installations (EN 806-2 with DIN 1988-200), as quoted in VDI 6006, \S4.3 \\
+    Surge above rest pressure, $\Delta p_d$ & at most 2\,bar & DIN 1988-200, as quoted in VDI 6006, \S4.3, and by SBZ (2021) \\
     Peak pressure, $p_s+\Delta p_d$ & at most the pipe and fitting rating at the water temperature (10\,bar by default) & Water Supply (Water Fittings) Regulations 1999, Schedule~2, paragraphs 3, 5 and 12 \\
     Minimum pressure & above $p_{vap}$ & Column separation \\
     Velocity, $v$ (advisory) & at most 1.5\,m/s for hot water & Uniform Plumbing Code 610.12; DIN 1988-300 allows 2\,m/s in single connection pipes \\
     \bottomrule
   \end{tabular}
-  \caption{The checks the model applies. Failing any of the first three means
+  \caption[][2\baselineskip]{The checks the model applies. Failing any of the first three means
   mitigation is required. Every limit is an input to the model.}
   \label{tab:limits}
 \end{table*}
 
-UK and European practice sets a performance requirement: keep the pressure rise
-caused by operating a valve within 2\,bar \citep{en806,din1988,vdi6006}. The UK
+German practice sets a performance requirement: keep the pressure rise
+caused by operating a valve within 2\,bar \citep{din1988,vdi6006,sbz}. The European
+standard asks only that operating pressure and surge together stay within the test
+pressure \citep{en806,sbz}, and no British document found gives a figure. The UK
 Water Fittings Regulations also require fittings to resist pressure surges and
 to withstand 1.5 times the maximum pressure they are designed to operate at
 \citep{wsr1999}. US codes are prescriptive instead: the International Plumbing
@@ -395,7 +500,7 @@ $v\le\Delta p_a/(\rho a)$.
 \section{Worked example}
 
 A solenoid valve, such as a dishwasher's or a digital shower's, shuts in an
-effective $t_v=20$\,ms at the end of $L=8$\,m of copper pipe, 10\,mm outside
+effective $t_v=10$\,ms at the end of $L=8$\,m of copper pipe, 10\,mm outside
 diameter with a 0.6\,mm wall. The flow is 6\lpm{} of water at 55\degC{}, and
 the rest pressure is 3\,bar.
 
@@ -412,12 +517,11 @@ the rest pressure is 3\,bar.
   Restraint factor (anchored) & $2(0.6/8.8)(1.34)+8.8(1-0.34^2)/9.4$ & $\psi=1.011$ \\
   Pipe term & $\psi K D/(E e)=1.011\times2.36\times8.8/(115.9\times0.6)$ & 0.302 \\
   Wave speed & $a=\sqrt{K/\rho}\,/\sqrt{1+0.302}=1546.8/1.141$ & 1356\,m/s \\
-  Critical time & $T_c=2L/a=16/1356$ & 11.8\,ms ($<t_v$, slow) \\
+  Critical time & $T_c=2L/a=16/1356$ & 11.8\,ms ($>t_v$, fast) \\
   Joukowsky & $\rho a v$ & 22.0\,bar \\
-  Michaud & $2\rho L v/t_v$ & 13.0\,bar \\
-  Simulation & method of characteristics, $N=20$ reaches & 15.8\,bar \\
-  Design surge $\Delta p_d$ & larger of Michaud and simulation & \textcolor{accent}{15.8\,bar $\gg$ 2\,bar} \\
-  Arrester volume & $\tfrac12\rho ALv^2=0.65$\,J; $p_0=4.01$\,bar abs.; $n=1.4$ & $V_0\approx5$\,ml \\
+  Simulation & method of characteristics, $N=20$ reaches & 21.8\,bar \\
+  Design surge $\Delta p_d$ & larger of Joukowsky and simulation & \textcolor{accent}{22.0\,bar $\gg$ 2\,bar} \\
+  Arrester volume & $\tfrac12\rho ALv^2=0.65$\,J; $p_0=4.01$\,bar abs.; $n=1.4$ & $V_0\approx29$\,ml \\
   Slower valve & closure time giving a 2\,bar surge & $t_v\ge0.13$\,s \\
   Lower flow & $v\le\Delta p_a/(\rho a)$ & $Q\le0.55$\lpm{} \\
   \bottomrule
@@ -425,7 +529,7 @@ the rest pressure is 3\,bar.
 \end{fullwidth}
 
 The design surge is far above the 2\,bar limit, so mitigation is required.
-The peak pressure, $3+15.8=18.8$\,bar, also exceeds the pipe rating, and the
+The peak pressure, $3+22.0=25.0$\,bar, also exceeds the pipe rating, and the
 low-pressure wave that follows would break the column. Here an arrester at the
 appliance's valve is the practical answer.
 
@@ -442,7 +546,7 @@ appliance's valve is the practical answer.
 
 Figure~\ref{fig:screening} applies the model across the project's design range.
 Solenoid valves on small-bore pipe exceed the limit at almost any length once
-the flow passes 2 to 3\lpm{}. Lever mixers and quarter-turn taps are acceptable
+the flow passes 1 to 2\lpm{}. Lever mixers and quarter-turn taps are acceptable
 on short runs but fail on long small-bore ones. Reducing the bore to cut the
 volume of a dead leg raises the velocity, and so the surge. The two design aims
 pull against each other, and this model is the check on that trade-off.
@@ -453,13 +557,28 @@ pull against each other, and this model is the check on that trade-off.
   \item \textbf{One pipe, one valve.} Local losses at fittings, branches and
     unsteady friction are left out. A branched network needs a full transient
     analysis.\sidecite{chaudhry2014}
-  \item \textbf{Closure times.} The valve closure times are engineering
+  \item \textbf{Closure times.} The solenoid valve's 10\,ms is fitted to a fast
+    test valve, and is severe for one certified to IEC 60730-2-8. The lever mixer's
+    50\,ms is matched to tests on 32 taps.\sidecite{sbz} The rest are
     estimates. Where a result is marginal, the valve should be measured.
-  \item \textbf{Plastic moduli.} These are indicative, and multilayer pipe is
-    treated as a single homogenised wall.
+  \item \textbf{Plastic moduli.} PE-X is fitted to tests. PB and PE-RT are scaled
+    from it without tests of their own, and multilayer pipe is treated as a single
+    homogenised wall.
   \item \textbf{Column separation} is detected, not simulated.
-  \item \textbf{Softening.} Trapped air and flexible connections soften real
-    surges, so the results lean conservative.
+  \item \textbf{Softening.} Trapped gas and flexible connections usually soften real
+    surges, but not reliably. Against the tests above the model reads up to 17\% low.
+\end{itemize}
+
+\section{Changes since the first edition}
+
+\begin{itemize}
+  \item The solenoid valve closes in 10\,ms, not 20, and the lever mixer in 50\,ms, not
+    100. The first edition's values fell well below measured surges.
+  \item PE-X uses a dynamic modulus of 1.7\,GPa at 20\degC{}, not 0.70.
+  \item Equation~\ref{eq:arrester} includes the supply's work, which makes arresters
+    about five times larger.
+  \item The 2\,bar limit is credited to DIN 1988-200, not EN 806-2.
+  \item The comparison with tests and the study of hot copper are new.
 \end{itemize}
 
 \section*{Symbols}
@@ -487,14 +606,16 @@ $L$ & length, valve to reflection point & m \\
 $N$ & number of reaches & -- \\
 $n$ & polytropic index of the gas & -- \\
 $p_s$ & rest pressure (gauge) & Pa \\
-$p_0$ & arrester precharge (absolute) & Pa \\
+$p_0$ & gas pressure at rest (absolute) & Pa \\
 $p_{vap}$ & vapour pressure & Pa \\
 $Q$, $Q_0$ & flow rate; steady flow & m$^3$/s \\
 $R$ & friction coefficient per reach & s$^2$/m$^5$ \\
 $Re$ & Reynolds number & -- \\
+$r$ & pressure ratio, $(p_0+\Delta p_a)/p_0$ & -- \\
+$T$ & ringing period on a gas pocket & s \\
 $T_c$ & critical time, $2L/a$ & s \\
 $t$, $t_v$ & time; effective closure time & s \\
-$V_0$ & arrester precharge volume & m$^3$ \\
+$V$, $V_0$ & gas volume; at rest pressure & m$^3$ \\
 $v$ & mean velocity & m/s \\
 $x$ & distance from the reflection point & m \\
 $\Delta p$, $\Delta p_d$, $\Delta p_a$ & surge; design surge; allowed rise & Pa \\
@@ -515,8 +636,9 @@ $\phi$, $\psi$ & restraint terms & -- \\
 \vspace{1em}
 \noindent{\footnotesize\raggedright The code, tests and data behind this note
 are in the GitHub repository \mbox{gwilma/deadleg\_deadtime}. The file
-\mbox{docs/water\_hammer.md} gives the limits and sources in brief,
-\mbox{docs/physics/figures.py} redraws every figure, and
+\mbox{docs/water-hammer.md} gives the guidance, sources and checks in full,
+\mbox{docs/physics/figures.py} redraws every figure,
+\mbox{examples/hot\_copper.py} repeats the study of hot copper, and
 \mbox{excel/waterhammer.xlsx} implements the same model in a spreadsheet.\par}
 
 \end{document}

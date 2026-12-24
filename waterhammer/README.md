@@ -43,8 +43,12 @@ limit" is the Michaud estimate rather than the bisection against the simulation.
 ## Physics note
 
 [`docs/physics/water_hammer_physics.pdf`](../docs/physics/water_hammer_physics.pdf) (Tufte-LaTeX)
-derives the equations and works an example. **It has not been rebuilt since the model was corrected**: see section 12 of `docs/water-hammer.md`. Rebuild the figures with
-`python docs/physics/figures.py` (Altair + vl-convert) and the PDF with `latexmk -pdf` in `docs/physics`.
+derives the equations, compares the model with tests and works an example. Rebuild the figures with
+`python docs/physics/figures.py` (Altair + vl-convert) and the PDF with `latexmk -pdf` in `docs/physics`. On Debian or Ubuntu that needs `latexmk texlive-latex-extra
+texlive-fonts-extra texlive-science texlive-bibtex-extra fonts-roboto-unhinted`; without the last, the figures
+lose all their text.
+
+`python examples/hot_copper.py` repeats the study of the NAHB hot copper tests, using `gas_cushion.py`.
 
 ## Web calculator
 

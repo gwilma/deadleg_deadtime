@@ -1,6 +1,6 @@
 # Water hammer in hot and cold water pipes
 
-This note explains when a closing valve sends a damaging pressure pulse through a building's pipes, what the guidance says, and how this project's screening model decides whether a device is needed. It is dated 23 December 2026.
+This note explains when a closing valve sends a damaging pressure pulse through a building's pipes, what the guidance says, and how this project's screening model decides whether a device is needed. It is dated 24 December 2026. The equations are derived in `docs/physics/water_hammer_physics.pdf`.
 
 **This is a screening tool, not a design guarantee.** Section 9 says when to ask for a full surge analysis.
 
@@ -109,11 +109,47 @@ What this does and does not show:
 
 - **It is partly a fit.** The solenoid's closing time was chosen from the cold copper row, and the PE-X modulus from the PE-X rows. The CPVC modulus was raised with these results in view. The spread across flows is a genuine check; the averages are not.
 - **The model can read low**, by up to 17% on CPVC and 15% on PE-X.
-- **Hot copper measured far below theory.** The cause is not known. Gas coming out of the heated water, or a valve that closes more slowly when hot, would both do it. The report noticed the lower peaks but did not explain them. The model keeps the higher figure.
+- **Hot copper measured far below theory.** Trapped gas in the test rig explains most of this, as set out below. The model keeps the higher figure.
 - **The valve closed faster than its rating suggests.** The report estimates about 25 ms for its direct-acting valve, and chose it as a worst case. In the model, only about 10 ms of effective closing reproduces the copper peaks, because a valve stops most of the flow late in its travel.
 - **The report has two small conflicts.** For hot water at 2.5 gpm, its Table 4 gives lower peaks than Table 2 for CPVC and the second PE-X. Table 2 is used here.
 
-**Mixer taps.** Esslingen University tested 32 single-lever basin mixers for the trade journal SBZ in 2021, on 9 m of copper with a 13 mm bore and water at about 15 °C [read]. The article gives no flow for each tap, so only a rough check is possible. Slammed shut in 20 ms from 3 bar, more than half the taps peaked above 10 bar; the model gives 10 bar at 6 l/min and 14 bar at 9 l/min. With a normal 100 ms push, most peaked between 7 and 10 bar. The model only reaches that with about 50 ms of effective closing, so that is the typical time used.
+### Why hot copper fell short
+
+The report's pressure traces are line drawings, so the curves can be recovered from the PDF to about 0.1 bar. They point to a little gas trapped in the test rig, not to any property of hot copper.
+
+**No momentum is missing.** Stopping the water and throwing it back takes an impulse of 2ρLv, whatever the shape of the pulse. In all eight hot traces the first pulse carries 1.9 to 2.4 times ρLv. In copper it lasts 17 ms at half height, where solid water would give 9 ms. The same impulse over a longer time means a lower peak.
+
+**The pipe rings too slowly.** Solid water in this copper pipe would ring every 18 ms. The hot trace rings every 101 ms, with sharp peaks and broad troughs, as a mass does on a gas spring.
+
+**The same gas shows up on every pipe.** The ringing period alone gives the gas volume, at 60 psi:
+
+| Flow | Copper | CPVC | PE-X, first make | PE-X, second make |
+|---|---|---|---|---|
+| 2.5 gpm | 2.9 ml | 3.5 ml | 3.3 ml | 2.8 ml |
+| 6 gpm | 3.4 ml | 2.5 ml | 2.0 ml | 1.9 ml |
+
+A similar volume on four different pipes suggests the rig. Its pressure sensor sits on an upright tee at the valve, where gas would collect.
+
+**It explains most of the gap, but not all.** For this check the closing time at each flow came from the cold copper tests only (11 to 15 ms). The figures are predicted rise divided by measured rise in hot water:
+
+| Hot copper | 2 gpm | 2.5 | 3 | 4 | 6 | Mean |
+|---|---|---|---|---|---|---|
+| No gas, 10 ms (the model) | 1.65 | 1.54 | 1.57 | 1.61 | 1.89 | 1.65 |
+| No gas, closing time from the cold tests | 1.47 | 1.45 | 1.43 | 1.35 | 1.44 | 1.43 |
+| The same with 3 ml of gas | 0.83 | 0.85 | 0.94 | 1.12 | 1.54 | 1.06 |
+
+- The four lower flows come within 17%. **The highest flow is still unexplained.**
+- The same gas changes the PE-X results by about 2% at most, because their pulses already last much longer. That is why only copper stood out.
+- A slower valve cannot produce the slow ringing. Fine bubbles along the pipe, 2 ml in all, fit the peaks slightly better than a pocket but would ring about every 50 ms. A mixture is possible.
+- These tests cannot show exactly where the gas was, or how it got there. The hot water was pumped round through an open tank, which could have carried air in.
+
+**What it means for design.** Nothing in the model changes. Hot copper without trapped gas should give the full surge. A pocket that happened to be in a test rig cannot be relied on in a building, and at the highest flow 2 ml is predicted to make the peak worse. So these tests are not evidence that hot copper is safer.
+
+Repeat the study with `python examples/hot_copper.py`. The fine-bubble check was a separate trial and is not in that script.
+
+### Mixer taps
+
+Esslingen University tested 32 single-lever basin mixers for the trade journal SBZ in 2021, on 9 m of copper with a 13 mm bore and water at about 15 °C [read]. The article gives no flow for each tap, so only a rough check is possible. Slammed shut in 20 ms from 3 bar, more than half the taps peaked above 10 bar; the model gives 10 bar at 6 l/min and 14 bar at 9 l/min. With a normal 100 ms push, most peaked between 7 and 10 bar. The model only reaches that with about 50 ms of effective closing, so that is the typical time used.
 
 Two published calculations also agree. An online worked example for 2 inch copper gives 1190 m/s [extract]; the model is within 3%. SBZ works out 1284 m/s and 29.0 bar for 15 × 1 mm copper stopped at once from 2.26 m/s [read]; the model is within 3%.
 
@@ -282,7 +318,7 @@ The first version (pull request 2, October 2026) was checked only against its ow
 | Lever mixers closed in 100 ms | Read well below the Esslingen tests | 50 ms effective |
 | The 2 bar limit was credited to EN 806-2 | Wrong source | DIN 1988-200 |
 
-**`docs/physics/water_hammer_physics.pdf` still has the old values**, because LaTeX was not available to rebuild it. Its derivations of wave speed and surge stand. Its arrester formula, PE-X modulus, solenoid example, limit source and figures do not.
+The physics note, `docs/physics/water_hammer_physics.pdf`, was corrected and rebuilt on 24 December 2026.
 
 ## 13. Sources
 
