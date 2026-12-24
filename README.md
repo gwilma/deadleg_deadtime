@@ -51,6 +51,27 @@ Scenario files (`scenarios/*.json`, format in `deadleg/io.py`) and
 `python -m deadleg compare scenario.json measured.csv` make it straightforward to
 set up a test rig case and compare it with a logged outlet trace.
 
+## Water hammer
+
+The same pipe and flow can be checked for water hammer: the pressure pulse when a valve shuts on
+moving water. The answer is one of three: no device needed, reduce the velocity or use a slower-closing
+fitting, or fit an arrester, with its size class and position. It is a screening tool, not a design guarantee.
+
+* On the web page, choose **Water hammer** at the top of `web/deadleg.html`, or open it with `#water-hammer`.
+* From Python, in SI units:
+
+```python
+from waterhammer import PRESETS
+from waterhammer.screening import Case, screen
+
+r = screen(Case(PRESETS["copper_15x0.7"], length=6, velocity=1.0, static_pressure=3e5,
+                temperature=55, device="solenoid"))
+r.band, r.surge, r.reasons, r.arrester
+```
+
+The physics, guidance, checks against measurements and limits are in [docs/water-hammer.md](docs/water-hammer.md).
+`waterhammer/README.md` covers the command line, the workbook and the stand-alone page.
+
 ## Results: 5 m dead leg, inlet 55 °C, pipe and air initially 20 °C
 
 From `examples/sweep.py` (full table in `results/sweep/sweep.csv`). Default air body:
@@ -196,6 +217,8 @@ deadleg/correlations.py inside and outside heat transfer coefficients
 deadleg/model.py        Scenario, simulate(), Result
 deadleg/analytic.py     Anzelius-Schumann and steady-state solutions (verification)
 deadleg/io.py           JSON scenarios, CSV export, comparison with measured traces
+waterhammer/            water hammer model; screening.py gives the three-band answer
+docs/water-hammer.md    water hammer physics, guidance, checks and limits
 docs/derivation.md      equations, assumptions, numerics, verification, limitations
 examples/               parameter sweep and Ref 29 comparison
 tests/                  verification tests
