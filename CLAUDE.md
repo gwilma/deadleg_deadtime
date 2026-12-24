@@ -11,7 +11,9 @@ installed" is never the answer: install it, which takes a few minutes, and carry
 apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
   latexmk texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra texlive-science \
   texlive-bibtex-extra fonts-roboto-unhinted
-cd docs/physics && latexmk -pdf -interaction=nonstopmode water_hammer_physics.tex
+cd docs/physics
+latexmk -pdf -interaction=nonstopmode water_hammer_physics.tex
+pdflatex -interaction=nonstopmode physics.tex && pdflatex -interaction=nonstopmode physics.tex  # no BibTeX: latexmk fails here
 ```
 
 Redraw the water hammer figures first if the model changed: `pip install altair vl-convert-python pandas`, then
